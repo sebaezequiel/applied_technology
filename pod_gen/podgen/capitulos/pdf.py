@@ -216,11 +216,45 @@ def _cortes(indice: list) -> list[tuple[str, int]]:
     nivel = [e for e in indice if e[0] == 1]
     if any(re.match(r"\s*(part|parte)\b", e[1], re.I) for e in nivel):
         nivel = [e for e in indice if e[0] == 2] or nivel
-    cortes: dict[int, str] = {}
-    for _, titulo, pagina, *_resto in nivel:
-        if pagina >= 1:
-            cortes.setdefault(pagina - 1, titulo.strip())
-    return [(t, p) for p, t in sorted(cortes.items())]
+    cortes = [(titulo.strip(), pagina - 1) for _, titulo, pagina, *_resto in nivel if pagina >= 1]
+    return sorted(cortes, key=lambda corte: corte[1])  # estable: respeta el orden del índice
+
+
+def _clave_titulo(texto: str) -> str:
+    """Para comparar un título del índice con una línea: sin numeración ni puntuación."""
+    texto = re.sub(r"^\s*\d+(\.\d+)*[.)]?\s+", "", texto)
+    return " ".join(re.findall(r"\w+", texto.casefold()))
+
+
+def _ubicar(cortes: list[tuple[str, int]], paginas: list[list[str]]) -> list[tuple[str, int]]:
+    """
+    (título, línea donde empieza) sobre todas las líneas seguidas. Varios capítulos en
+    una página se separan por la línea de su título; si no aparece, se unen sus nombres.
+    """
+    inicios = [0]
+    for pagina in paginas:
+        inicios.append(inicios[-1] + len(pagina))
+    ubicados: list[tuple[str, int]] = []
+    pagina_anterior = None
+    for titulo, pagina in cortes:
+        if pagina >= len(paginas):
+            continue
+        anterior = ubicados[-1][1] if ubicados else -1
+        clave = _clave_titulo(titulo)
+        linea = next(
+            (inicios[pagina] + i for i, texto in enumerate(paginas[pagina])
+             if inicios[pagina] + i > anterior and clave and _clave_titulo(texto) == clave), None)
+        if not ubicados:
+            # Lo que precede al primer título en su página es parte del primer capítulo.
+            linea = inicios[pagina]
+        elif linea is None and pagina != pagina_anterior:
+            linea = inicios[pagina]
+        if linea is None or linea <= anterior:
+            ubicados[-1] = (f"{ubicados[-1][0]} / {titulo}", anterior)
+        else:
+            ubicados.append((titulo, linea))
+        pagina_anterior = pagina
+    return ubicados
 
 
 def extraer(origen) -> tuple[str, str, list[tuple[str, str]]]:
@@ -231,14 +265,15 @@ def extraer(origen) -> tuple[str, str, list[tuple[str, str]]]:
     with open(origen, "rb") as archivo, pdfplumber.open(archivo) as pdf:
         con_tamano = [_extraer_lineas_con_tamano(p) for p in pdf.pages]
     paginas = [[t for t, _ in pagina] for pagina in con_tamano]
-    cortes = _cortes(indice)
+    cortes = _ubicar(_cortes(indice), paginas)
     if len(cortes) >= 2:
         repetidas = _encontrar_repetidas(paginas)
+        lineas_todas = [linea for pagina in paginas for linea in pagina]
         crudos = []
         for i, (titulo, desde) in enumerate(cortes):
-            hasta = cortes[i + 1][1] if i + 1 < len(cortes) else len(paginas)
+            hasta = cortes[i + 1][1] if i + 1 < len(cortes) else len(lineas_todas)
             crudos.append((titulo, [
-                linea for pag in paginas[desde:hasta] for linea in pag
+                linea for linea in lineas_todas[desde:hasta]
                 if _clave_repetida(linea) not in repetidas]))
     else:
         crudos = _dividir_en_capitulos(paginas, con_tamano)

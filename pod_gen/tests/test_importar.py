@@ -104,3 +104,39 @@ def test_invalido(tmp_path, nombre):
     (tmp_path / nombre).write_bytes(b"\x01basura" * 50)
     with pytest.raises(importar.ErrorImportacion):
         importar.extraer(tmp_path / nombre)
+
+
+def test_pdf_dos_capitulos_en_la_misma_pagina(tmp_path):
+    doc = pymupdf.open()
+    for lineas in (["Uno", "aqui se habla de gatos con detalle."],
+                   ["y los gatos terminan aqui.", "2 Dos", "ahora se habla de perros."],
+                   ["tambien de peces."]):
+        pagina = doc.new_page()
+        for i, linea in enumerate(lineas):
+            pagina.insert_text((72, 72 + 30 * i), linea)
+    doc.set_toc([[1, "Uno", 1], [1, "Dos", 2], [1, "Tres", 3]])
+    doc.save(tmp_path / "l.pdf")
+    doc = pymupdf.open()
+    _, _, caps = importar.extraer(tmp_path / "l.pdf")
+    assert [t for t, _ in caps] == ["Uno", "Dos", "Tres"]
+    assert "terminan" in caps[0][1] and "perros" not in caps[0][1]
+    assert "perros" in caps[1][1] and "terminan" not in caps[1][1]
+
+
+def test_pdf_varias_entradas_en_una_pagina_con_titulos_en_ella(tmp_path):
+    doc = pymupdf.open()
+    pagina = doc.new_page()
+    for i, linea in enumerate(["Alfa", "texto sobre gatos.", "Beta", "texto sobre perros."]):
+        pagina.insert_text((72, 72 + 30 * i), linea)
+    doc.set_toc([[1, "Alfa", 1], [1, "Beta", 1]])
+    doc.save(tmp_path / "l.pdf")
+    _, _, caps = importar.extraer(tmp_path / "l.pdf")
+    assert [t for t, _ in caps] == ["Alfa", "Beta"]
+    assert "perros" not in caps[0][1] and "perros" in caps[1][1]
+
+
+def test_pdf_si_no_encuentra_el_titulo_conserva_ambos_nombres(tmp_path):
+    ruta = _pdf(tmp_path / "l.pdf", PAGINAS, [[1, "Uno", 1], [1, "Dos", 3], [1, "Tres", 3]])
+    _, _, caps = importar.extraer(ruta)
+    assert [t for t, _ in caps] == ["Uno", "Dos / Tres"]
+    assert "aves" in caps[1][1]
