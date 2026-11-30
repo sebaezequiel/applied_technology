@@ -224,9 +224,11 @@ def _cortes(indice: list) -> list[tuple[str, int]]:
 
 
 def extraer(origen) -> tuple[str, str, list[tuple[str, str]]]:
-    with pymupdf.open(origen) as doc:
+    # Desde memoria: con un PDF dañado pymupdf puede dejar el archivo tomado.
+    with pymupdf.open(stream=origen.read_bytes(), filetype="pdf") as doc:
         meta, indice = doc.metadata or {}, doc.get_toc()
-    with pdfplumber.open(str(origen)) as pdf:
+    # El archivo se abre aquí para que se cierre aunque pdfplumber falle (importa en Windows).
+    with open(origen, "rb") as archivo, pdfplumber.open(archivo) as pdf:
         con_tamano = [_extraer_lineas_con_tamano(p) for p in pdf.pages]
     paginas = [[t for t, _ in pagina] for pagina in con_tamano]
     cortes = _cortes(indice)
