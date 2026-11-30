@@ -71,7 +71,8 @@ def crear_app(cfg, cola) -> FastAPI:
     @app.post("/api/libros", status_code=201)
     def subir(archivo: UploadFile):
         nombre = Path(archivo.filename or "libro").name
-        with tempfile.TemporaryDirectory() as temporal:
+        # ebooklib puede dejar tomado un EPUB roto; en Windows eso no debe tapar el error real.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporal:
             ruta = Path(temporal) / nombre
             with ruta.open("wb") as salida:
                 shutil.copyfileobj(archivo.file, salida)

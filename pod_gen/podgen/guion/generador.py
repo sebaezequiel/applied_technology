@@ -157,6 +157,8 @@ def generar_capitulo(carpeta: Path, numero: int, proveedor: Proveedor) -> list[s
         if indice == 0 and numero == primero:
             guion = f'LOCUTOR_1: Bienvenidos, hoy hablaremos de "{estado["titulo"]}"\n{guion}'
         usadas = {k: v for k, v in numeradas.items() if f"[{k}]" in guion}
+        # Un audio anterior ya no corresponde a un guion nuevo.
+        (carpeta / "audio" / f"{episodio}.mp3").unlink(missing_ok=True)
         # Las citas primero: la existencia del guion es lo que marca el episodio como hecho.
         proyecto.escribir_atomico(
             carpeta / "guiones" / f"{episodio}.citas.json",

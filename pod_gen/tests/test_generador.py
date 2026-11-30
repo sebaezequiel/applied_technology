@@ -135,3 +135,18 @@ def test_cita_que_nunca_se_traduce_no_detiene(tmp_path):
     generador.generar_capitulo(c, 1, p)
     assert len([x for x in p.llamadas if not x[2]]) == 3
     assert (c / "guiones/cap_01.txt").exists()
+
+
+def test_guion_nuevo_descarta_el_audio_viejo(tmp_path):
+    c = _libro(tmp_path, "texto")
+    proyecto.escribir_atomico(c / "audio/cap_01.mp3", b"viejo")
+    generador.generar_capitulo(c, 1, Falso())
+    assert not (c / "audio/cap_01.mp3").exists()
+
+
+def test_guion_conservado_mantiene_su_audio(tmp_path):
+    c = _libro(tmp_path, "texto")
+    proyecto.escribir_atomico(c / "guiones/cap_01.txt", "editado")
+    proyecto.escribir_atomico(c / "audio/cap_01.mp3", b"audio")
+    generador.generar_capitulo(c, 1, Falso())
+    assert (c / "audio/cap_01.mp3").read_bytes() == b"audio"

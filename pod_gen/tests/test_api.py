@@ -90,3 +90,19 @@ def test_pagina_y_voces(entorno):
     assert "pod_gen" in cliente.get("/").text
     assert "es_AR-daniela-high" in cliente.get("/api/voces").json()
     assert cliente.get("/api/situacion").json()["activo"] is False
+
+
+def test_epub_con_estructura_rota(entorno):
+    import io
+    import zipfile
+
+    _, cliente = entorno
+    datos = io.BytesIO()
+    with zipfile.ZipFile(datos, "w") as z:
+        z.writestr("META-INF/container.xml",
+                   '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
+                   '<rootfile full-path="no.opf" media-type="application/oebps-package+xml"/>'
+                   "</rootfiles></container>")
+    r = cliente.post("/api/libros", files={"archivo": ("x.epub", datos.getvalue())})
+    assert r.status_code == 400 and "dañado" in r.json()["detail"]
+    assert cliente.get("/api/libros").json() == []

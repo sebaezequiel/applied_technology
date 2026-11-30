@@ -2,7 +2,7 @@ import re
 
 import httpx
 from google import genai
-from google.genai import errors
+from google.genai import errors, types
 
 from podgen.proveedores.base import CupoAgotado, ErrorProveedor, RespuestaCortada
 
@@ -12,6 +12,11 @@ try:  # google-genai 3 usa httpx2
     ERRORES_DE_RED = (httpx.TransportError, httpx2.TransportError)
 except ImportError:  # pragma: no cover
     ERRORES_DE_RED = (httpx.TransportError,)
+
+
+TIEMPO_LIMITE_MS = 300_000
+# Un cupo de cero no se recupera esperando.
+SIN_CUPO = re.compile(r"limit:\s*0\b|quotaValue['\"]?\s*:\s*['\"]0['\"]")
 
 
 def _retraso(error: errors.APIError) -> int:
@@ -31,7 +36,10 @@ class Gemini:
         if self.cliente is None:
             if not self.cfg.gemini_api_key:
                 raise ErrorProveedor("Falta GEMINI_API_KEY en el archivo .env.")
-            self.cliente = genai.Client(api_key=self.cfg.gemini_api_key)
+            # Sin límite, una conexión colgada bloquearía la cola para siempre.
+            self.cliente = genai.Client(
+                api_key=self.cfg.gemini_api_key,
+                http_options=types.HttpOptions(timeout=TIEMPO_LIMITE_MS))
         conf = {"system_instruction": instrucciones}
         if esquema:
             conf |= {"response_mime_type": "application/json", "response_json_schema": esquema}
@@ -39,6 +47,10 @@ class Gemini:
             respuesta = self.cliente.models.generate_content(
                 model=self.cfg.gemini_model, contents=texto, config=conf)
         except errors.APIError as error:
+            if error.code == 429 and SIN_CUPO.search(f"{error.details} {error.message}"):
+                raise ErrorProveedor(
+                    f"El modelo '{self.cfg.gemini_model}' no tiene cupo gratuito. "
+                    "Elegí otro en GEMINI_MODEL dentro de .env.") from None
             if error.code in (429, 500, 502, 503, 504):
                 raise CupoAgotado(f"Gemini no disponible ({error.code})", _retraso(error)) from None
             detalle = str(error.message or "")

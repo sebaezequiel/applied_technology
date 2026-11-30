@@ -131,3 +131,27 @@ def test_ollama_sin_modelo(cfg):
     o = _ollama(cfg, lambda p: httpx.Response(404, json={"error": "model not found"}))
     with pytest.raises(base.ErrorProveedor, match="ollama pull qwen2.5:7b"):
         o.generar("i", "t")
+
+
+def test_gemini_tiene_tiempo_limite(cfg, monkeypatch):
+    from podgen.proveedores import gemini
+
+    creados = []
+
+    def cliente(**kw):
+        creados.append(kw)
+        return SimpleNamespace(models=SimpleNamespace(generate_content=lambda **k: _respuesta()))
+
+    monkeypatch.setattr(gemini.genai, "Client", cliente)
+    Gemini(cfg).generar("i", "t")
+    assert creados[0]["http_options"].timeout == 300_000
+
+
+@pytest.mark.parametrize("detalles", [
+    [{"violations": [{"quotaId": "FreeTier", "quotaValue": "0"}]}],
+    [{"description": "Quota exceeded for metric: x, limit: 0, model: y"}],
+])
+def test_gemini_modelo_sin_cupo_gratuito_es_fatal(cfg, detalles):
+    g, _ = _gemini(cfg, _error(429, detalles))
+    with pytest.raises(base.ErrorProveedor, match="GEMINI_MODEL"):
+        g.generar("i", "t")
