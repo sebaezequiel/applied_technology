@@ -2,40 +2,164 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>pod_gen</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main>
-    <h1>pod_gen</h1>
-    <section class="fila">
-      <label>Importar PDF o EPUB <input type="file" id="archivo" accept=".pdf,.epub"></label>
-      <label>Libro <select id="libros"></select></label>
-    </section>
-    <p id="aviso" role="status"></p>
-    <section id="libro" hidden>
-      <input id="titulo" aria-label="Título del libro">
-      <div class="fila">
-        <label>Locutor 1 <select id="voz1"></select></label>
-        <label>Locutor 2 <select id="voz2"></select></label>
-        <label>Si se agota el cupo
-          <select id="al_agotar">
-            <option value="esperar">esperar</option>
-            <option value="ollama">usar Ollama</option>
-          </select>
-        </label>
-      </div>
-      <ol id="capitulos"></ol>
-      <div class="fila">
-        <button id="generar">Generar</button>
-        <button id="pausar">Pausar</button>
-        <button id="abrir">Abrir carpeta</button>
-      </div>
-      <audio id="reproductor" controls hidden></audio>
-      <pre id="guion" hidden></pre>
-    </section>
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></symbol>
+    <symbol id="i-anterior" viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></symbol>
+    <symbol id="i-siguiente" viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM5 5l9.5 7L5 19z"/></symbol>
+    <symbol id="i-volver" viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4 1.6-1.6L11.2 12 17 6.2z"/></symbol>
+    <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M4.6 8.6 12 16l7.4-7.4L17.8 7 12 12.8 6.2 7z"/></symbol>
+  </svg>
+
+  <main id="vista-biblioteca" class="vista" hidden>
+    <header class="barra">
+      <h1>pod_gen</h1>
+      <button type="button" id="salir" class="boton-texto" hidden>Cerrar sesión</button>
+    </header>
+    <label class="boton importar">
+      <span id="importar-texto">+ Importar PDF o EPUB</span>
+      <input type="file" id="archivo" accept=".pdf,.epub,application/pdf,application/epub+zip">
+    </label>
+    <p id="vacio" class="gris" hidden>Todavía no hay libros. Importá uno para empezar.</p>
+    <ul id="estanteria" class="estanteria"></ul>
   </main>
+
+  <main id="vista-libro" class="vista" hidden>
+    <header class="barra">
+      <a href="#/" class="boton-icono" aria-label="Volver a la biblioteca"><svg><use href="#i-volver"/></svg></a>
+    </header>
+    <div class="ficha">
+      <div id="libro-portada"></div>
+      <div class="ficha-datos">
+        <textarea id="titulo" rows="1" aria-label="Título del libro"></textarea>
+        <p id="autor" class="gris"></p>
+      </div>
+    </div>
+    <div class="fila">
+      <button type="button" id="generar" class="boton boton-fuerte">Generar</button>
+      <button type="button" id="pausar" class="boton">Pausar</button>
+      <button type="button" id="abrir" class="boton" hidden>Abrir carpeta</button>
+    </div>
+    <p id="estado" class="gris" role="status"></p>
+    <details class="opciones">
+      <summary>Voces y opciones</summary>
+      <label>Locutor 1 <select id="voz1"></select></label>
+      <label>Locutor 2 <select id="voz2"></select></label>
+      <label>Si se agota el cupo
+        <select id="al_agotar">
+          <option value="esperar">esperar</option>
+          <option value="ollama">usar Ollama</option>
+        </select>
+      </label>
+    </details>
+    <h2>Capítulos</h2>
+    <ol id="capitulos" class="capitulos"></ol>
+  </main>
+
+  <main id="vista-reproductor" class="reproductor" hidden>
+    <header class="cabecera">
+      <button type="button" id="cerrar-reproductor" class="boton-icono" aria-label="Cerrar el reproductor">
+        <svg><use href="#i-bajar"/></svg>
+      </button>
+      <div id="pista-portada"></div>
+      <div class="pista">
+        <strong id="pista-titulo"></strong>
+        <small id="pista-libro" class="gris"></small>
+      </div>
+    </header>
+
+    <div class="cuerpo">
+    <div class="marco">
+      <div id="letra-caja" class="letra-caja" tabindex="0" aria-label="Subtítulos">
+        <p id="sin-letra" class="gris" hidden></p>
+        <ol id="letra" class="letra" data-fuente="sistema"></ol>
+      </div>
+      <button type="button" id="seguir" class="boton boton-fuerte seguir" hidden>Volver a la frase actual</button>
+    </div>
+
+    <div id="hoja-velocidad" class="hoja" role="dialog" aria-label="Velocidad" hidden>
+      <span class="etiqueta">Velocidad</span>
+      <div id="velocidades" class="chips"></div>
+    </div>
+
+    <div id="hoja-letra" class="hoja" role="dialog" aria-label="Ajustes de subtítulos" hidden>
+      <label class="etiqueta">Tamaño <input type="range" id="a-tamano" min="16" max="48" step="2"></label>
+      <label class="etiqueta">Interlineado <input type="range" id="a-interlineado" min="1.1" max="2.2" step="0.1"></label>
+      <span class="etiqueta">Fuente</span>
+      <div class="chips" data-ajuste="fuente">
+        <button type="button" value="sistema">Del sistema</button>
+        <button type="button" value="serif">Serif</button>
+        <button type="button" value="verdana">Verdana</button>
+        <button type="button" value="mono">Monoespaciada</button>
+      </div>
+      <span class="etiqueta">Grosor</span>
+      <div class="chips" data-ajuste="grosor">
+        <button type="button" value="400">Normal</button>
+        <button type="button" value="600">Medio</button>
+        <button type="button" value="800">Grueso</button>
+      </div>
+      <span class="etiqueta">Alineación</span>
+      <div class="chips" data-ajuste="alineacion">
+        <button type="button" value="left">Izquierda</button>
+        <button type="button" value="center">Centro</button>
+      </div>
+      <button type="button" id="restablecer" class="boton-texto">Restablecer</button>
+    </div>
+    </div>
+
+    <footer class="mandos">
+      <input type="range" id="avance" class="avance" min="0" max="1" step="any" value="0" aria-label="Avance del episodio">
+      <div class="tiempos gris"><span id="transcurrido">0:00</span><span id="total">0:00</span></div>
+      <div class="controles">
+        <button type="button" id="boton-velocidad" class="control control-texto" aria-label="Velocidad">1×</button>
+        <button type="button" id="anterior" class="control" aria-label="Episodio anterior"><svg><use href="#i-anterior"/></svg></button>
+        <button type="button" id="reproducir" class="control-principal" aria-label="Reproducir"><svg><use id="icono-reproducir" href="#i-play"/></svg></button>
+        <button type="button" id="siguiente" class="control" aria-label="Episodio siguiente"><svg><use href="#i-siguiente"/></svg></button>
+        <button type="button" id="boton-letra" class="control control-texto" aria-label="Ajustes de subtítulos">Aa</button>
+      </div>
+    </footer>
+  </main>
+
+  <div id="mini" class="mini" hidden>
+    <span class="mini-avance"><span id="mini-barra"></span></span>
+    <button type="button" id="mini-abrir" class="mini-info" aria-label="Abrir el reproductor">
+      <span id="mini-portada"></span>
+      <span class="pista"><strong id="mini-titulo"></strong><small id="mini-libro" class="gris"></small></span>
+    </button>
+    <button type="button" id="mini-reproducir" class="boton-icono" aria-label="Reproducir"><svg><use id="mini-icono" href="#i-play"/></svg></button>
+  </div>
+
+  <dialog id="dialogo-guion">
+    <form method="dialog"><button class="boton">Cerrar</button></form>
+    <pre id="guion"></pre>
+  </dialog>
+
+  <div id="acceso" class="acceso" role="dialog" aria-modal="true" aria-labelledby="acceso-titulo" hidden>
+    <form id="form-acceso" class="acceso-caja">
+      <h1 id="acceso-titulo">pod_gen</h1>
+      <p id="acceso-texto">Ingresá tu clave para entrar.</p>
+      <input type="text" name="usuario" value="pod_gen" autocomplete="username" hidden>
+      <input type="password" id="clave" aria-label="Clave" autocomplete="current-password" maxlength="200" required>
+      <p id="acceso-error" class="error" role="alert" hidden></p>
+      <button type="submit" id="entrar" class="boton boton-fuerte">Entrar</button>
+    </form>
+  </div>
+
+  <p id="aviso" class="aviso" role="status" hidden></p>
+
+  <script src="comun.js"></script>
+  <script src="sesion.js"></script>
+  <script src="reproductor.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

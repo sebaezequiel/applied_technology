@@ -64,6 +64,25 @@ def _titulos_del_indice(entradas, titulos: dict) -> dict:
     return titulos
 
 
+IMAGENES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+
+
+def portada(origen) -> tuple[str, bytes] | None:
+    """(extensión, contenido) de la imagen de portada. Criterio copiado de audix."""
+    libro = epub.read_epub(str(origen))
+    # Primero lo que declara el propio EPUB; si no, una imagen que se llame "cover".
+    declaradas = [libro.get_item_with_id(atributos.get("content", ""))
+                  for _, atributos in libro.get_metadata("OPF", "meta")
+                  if atributos.get("name") == "cover"]
+    por_nombre = [i for i in libro.get_items()
+                  if "cover" in f"{i.get_id()} {i.get_name()}".lower()]
+    for item in [*declaradas, *por_nombre]:
+        extension = IMAGENES.get(getattr(item, "media_type", None))
+        if extension and item.get_content():
+            return extension, item.get_content()
+    return None
+
+
 def extraer(origen) -> tuple[str, str, list[tuple[str, str]]]:
     libro = epub.read_epub(str(origen))
     documentos = {i.get_id(): i for i in libro.get_items_of_type(ITEM_DOCUMENT)}

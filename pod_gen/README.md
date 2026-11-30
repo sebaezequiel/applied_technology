@@ -17,11 +17,45 @@ conservan sus voces hasta que se cambien allí.
 Como alternativa local hay voces de Piper, que se descargan en `voces/` la primera vez que se usan.
 Las dos voces de un libro tienen que ser del mismo motor.
 
-Cada libro queda en
-`podcast_<nombre>/` con `capitulos/`, `guiones/`, `audio/`, `ficha.md` y `estado.json`.
+Cada libro queda en `podcast_<nombre>/` con `capitulos/`, `guiones/`, `audio/`, la portada,
+`ficha.md` y `estado.json`. La portada es la del EPUB o, en un PDF, la primera página.
 
 Para corregir un guion, editá el `.txt` y pulsá "Regenerar audio". La app nunca sobrescribe un guion:
 para que lo escriba de nuevo, borralo.
+
+## Reproductor
+
+- Los subtítulos avanzan con la voz; tocá una frase para saltar a ella.
+- "Aa" cambia tamaño, interlineado, fuente, grosor y alineación. En Android, Verdana se ve como la
+  fuente del sistema.
+- Velocidad de 0,8× a 2×.
+- Los colores siguen al sistema: blanco sobre negro o negro sobre blanco.
+- Cada dispositivo recuerda sus ajustes, la velocidad y por dónde iba cada episodio.
+
+Los tiempos de los subtítulos se guardan al generar el audio (`audio/<episodio>.subtitulos.json`).
+Si un audio no los tiene, volvé a generarlo.
+
+## Desde el celular
+
+Desde el celular se puede hacer todo (importar, generar, escuchar) menos "Abrir carpeta". Los datos
+quedan en la PC, que tiene que estar encendida y con pod_gen abierta (`iniciar.bat`).
+
+Con [Tailscale](https://tailscale.com) instalado y HTTPS activado (los pasos están en
+[la guía de Audix](../audix/deploy/windows/despliegue.md)), una sola vez:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\windows\1-crear-clave.ps1
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\windows\2-publicar-celular.ps1
+```
+
+El segundo muestra la dirección (`https://tu-pc.xxxxx.ts.net:8443`). Abrila en Chrome en el celular,
+ingresá la clave y elegí "Agregar a pantalla principal".
+
+Quién puede entrar: solo dispositivos de tu cuenta de Tailscale que además sepan la clave. En la PC
+no se pide clave. No actives Tailscale Funnel, que publicaría la app en internet.
 
 ## Pruebas
 
