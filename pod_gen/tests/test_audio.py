@@ -104,4 +104,22 @@ def test_no_mezcla_motores(tmp_path):
 
 def test_pareja_predeterminada():
     from podgen import proyecto
-    assert proyecto.VOCES_PREDETERMINADAS == PAREJA
+    assert proyecto.VOCES_PREDETERMINADAS == MULTILINGUES
+
+
+MULTILINGUES = {"LOCUTOR_1": "en-US-AndrewMultilingualNeural",
+                "LOCUTOR_2": "en-US-BrianMultilingualNeural"}
+
+
+def test_las_multilingues_van_con_su_tono_natural(tmp_path):
+    registro = []
+    audio.generar(_guion(tmp_path), tmp_path / "a.mp3", MULTILINGUES, tmp_path, edge=_edge(registro))
+    assert [(voz, tono) for _, voz, tono in registro] == [
+        (MULTILINGUES["LOCUTOR_1"], "+0Hz"), (MULTILINGUES["LOCUTOR_2"], "+0Hz")]
+
+
+def test_edge_aguanta_cuatro_cortes_seguidos(tmp_path, monkeypatch):
+    monkeypatch.setattr(audio.time, "sleep", lambda s: None)
+    destino = tmp_path / "a.mp3"
+    audio.generar(_guion(tmp_path), destino, MULTILINGUES, tmp_path, edge=_edge([], fallos=4))
+    assert destino.exists()

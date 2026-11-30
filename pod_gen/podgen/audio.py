@@ -17,10 +17,12 @@ from podgen.guion import formato
 FRECUENCIA = 22050
 SILENCIO_SEGUNDOS = 0.35
 
-INTENTOS_EDGE = 3
+INTENTOS_EDGE = 5  # las voces multilingües cortan la conexión de forma intermitente
 
 # Voces de edge-tts (masculinas) con el ajuste de tono de cada una.
-VOCES_EDGE = {"es-AR-TomasNeural": "+0Hz", "es-MX-JorgeNeural": "+15Hz"}
+# Las multilingües pronuncian en inglés los términos y títulos dentro del español.
+VOCES_EDGE = {"en-US-AndrewMultilingualNeural": "+0Hz", "en-US-BrianMultilingualNeural": "+0Hz",
+              "es-AR-TomasNeural": "+0Hz", "es-MX-JorgeNeural": "+15Hz"}
 
 VOCES_PIPER = [
     "es_AR-daniela-high", "es_ES-carlfm-x_low", "es_ES-davefx-medium", "es_ES-mls_10246-low",

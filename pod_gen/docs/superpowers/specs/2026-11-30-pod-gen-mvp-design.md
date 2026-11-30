@@ -131,3 +131,15 @@ El usuario pidió dos voces masculinas, una argentina de tono normal y una mexic
 tiene voz argentina masculina, así que el motor predeterminado pasa a ser `edge-tts`:
 `es-AR-TomasNeural` y `es-MX-JorgeNeural` (+15 Hz). Requiere internet y envía el guion a Microsoft.
 Piper queda como alternativa local.
+
+## Guion por segmentos (decidido por el usuario, 2026-11-30)
+
+Los guiones de un solo pedido salían cortos y sonaban artificiales. Ahora cada episodio pide primero un
+esquema (hasta 5 bloques, 4 pedidos) y después un pedido por bloque, con las últimas líneas anteriores
+como enlace y cada cita ofrecida a un solo bloque. Las instrucciones piden intervenciones de largo
+variable, desacuerdos y nada de muletillas de asentimiento. El modelo sigue siendo
+`gemini-3.5-flash-lite`: un capítulo normal pasa de 2 a 6 pedidos. Los pasos se guardan en `trabajo/`
+para no repetirlos si se corta el cupo y se borran al guardar el guion. El contador de uso queda fuera.
+
+Voces predeterminadas desde el 2026-11-30 (elegidas por el usuario tras oír muestras, por la pronunciación
+del inglés): `en-US-AndrewMultilingualNeural` y `en-US-BrianMultilingualNeural`.
