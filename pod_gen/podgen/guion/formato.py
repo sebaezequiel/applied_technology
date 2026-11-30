@@ -24,5 +24,5 @@ def leer(texto: str) -> list[tuple[str, str]]:
 
 
 def para_voz(frase: str) -> str:
-    sin_marcas = re.sub(r"\[C\d+\]|[*_#`]+", "", frase)
+    sin_marcas = re.sub(r"\s*\[C\d+\]|[*_#`]+", "", frase)
     return re.sub(r"\s+", " ", sin_marcas).strip()
