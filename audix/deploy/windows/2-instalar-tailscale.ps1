@@ -172,10 +172,10 @@ if (-not $Listo) {
     ERR "Tailscale todavia no esta listo. Espera un minuto y volve a ejecutar este script."
 }
 
-# Redirigir HTTPS -> http://127.0.0.1:PuertoAudix (reemplaza la configuracion anterior)
+# Redirigir HTTPS -> http://127.0.0.1:PuertoAudix. Solo reemplaza lo publicado en el
+# puerto 443; las otras apps publicadas en otros puertos (pod_gen en 8443) siguen.
 # --bg: persiste como servicio en segundo plano, sobrevive reinicios
 $ErrorActionPreference = "Continue"
-& $TailscaleExe serve reset 2>$null | Out-Null
 & $TailscaleExe serve --bg "http://127.0.0.1:$PuertoAudix"
 $ErrorActionPreference = "Stop"
 
@@ -229,5 +229,5 @@ Write-Host ""
 Write-Host "  Comandos utiles:"
 Write-Host "    Ver estado:    tailscale serve status"
 Write-Host "    Ver conexion:  tailscale status"
-Write-Host "    Desactivar:    tailscale serve reset"
+Write-Host "    Desactivar:    tailscale serve --https=443 off"
 Write-Host ""
