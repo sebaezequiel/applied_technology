@@ -19,7 +19,7 @@ def test_crear_no_pisa(tmp_path):
 
 
 def test_nombre_peligroso(tmp_path):
-    c = proyecto.crear(tmp_path, '..\..: "x"?', "", [("Uno", "t")])
+    c = proyecto.crear(tmp_path, r'..\..: "x"?', "", [("Uno", "t")])
     assert c.parent == tmp_path
 
 
