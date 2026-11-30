@@ -103,3 +103,35 @@ def test_reintenta_formato(tmp_path):
         generador.generar_capitulo(c, 1, p)
     assert len([x for x in p.llamadas if not x[2]]) == 3
     assert not (c / "guiones/cap_01.txt").exists()
+
+
+class Secuencia(Falso):
+    def __init__(self, *guiones):
+        super().__init__()
+        self.guiones = list(guiones)
+
+    def generar(self, instrucciones, texto, esquema=None):
+        if not esquema:
+            self.guion = self.guiones.pop(0) if len(self.guiones) > 1 else self.guiones[0]
+        return super().generar(instrucciones, texto, esquema)
+
+
+SIN_TRADUCIR = f"LOCUTOR_1: Dice «{CITA}»[C1].\nLOCUTOR_2: Dale."
+
+
+def test_cita_sin_traducir_se_reintenta(tmp_path):
+    c = _libro(tmp_path, f"{CITA}.")
+    p = Secuencia(SIN_TRADUCIR, GUION)
+    generador.generar_capitulo(c, 1, p)
+    pedidos = [x for x in p.llamadas if not x[2]]
+    assert len(pedidos) == 2 and "traduc" in pedidos[1][1].lower()
+    texto = (c / "guiones/cap_01.txt").read_text("utf-8")
+    assert "la complejidad es el enemigo" in texto and CITA not in texto
+
+
+def test_cita_que_nunca_se_traduce_no_detiene(tmp_path):
+    c = _libro(tmp_path, f"{CITA}.")
+    p = Secuencia(SIN_TRADUCIR)
+    generador.generar_capitulo(c, 1, p)
+    assert len([x for x in p.llamadas if not x[2]]) == 3
+    assert (c / "guiones/cap_01.txt").exists()

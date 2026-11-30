@@ -96,14 +96,26 @@ def _repartir(lista: list, partes: int) -> list[list]:
     return [lista[corte[i]:corte[i + 1]] for i in range(partes)]
 
 
-def _guion(pedido: str, proveedor: Proveedor) -> str:
-    ultimo = None
+AVISO_TRADUCCION = ("\n\nCORRECCIÓN: dejaste citas en inglés. Traduce al español el texto de cada "
+                    "cita entre « » y conserva su marca [Cn].")
+
+
+def _guion(pedido: str, proveedor: Proveedor, sin_traducir: dict[str, str]) -> str:
+    """`sin_traducir` son las citas originales que no deben aparecer tal cual en el guion."""
+    ultimo = valido = None
+    aviso = ""
     for _ in range(INTENTOS):
-        texto = proveedor.generar(INSTRUCCIONES_GUION, pedido).strip()
+        texto = proveedor.generar(INSTRUCCIONES_GUION, pedido + aviso).strip()
         try:
-            return "\n".join(f"{quien}: {frase}" for quien, frase in formato.leer(texto))
+            valido = "\n".join(f"{quien}: {frase}" for quien, frase in formato.leer(texto))
         except formato.ErrorGuion as error:
             ultimo = error
+            continue
+        if not citas.copiadas(valido, sin_traducir):
+            return valido
+        aviso = AVISO_TRADUCCION
+    if valido:  # el formato es correcto: mejor una cita en inglés que detener el libro
+        return valido
     raise ErrorProveedor(f"El modelo no respetó el formato del guion. {ultimo}")
 
 
@@ -140,7 +152,8 @@ def generar_capitulo(carpeta: Path, numero: int, proveedor: Proveedor) -> list[s
             "\nCitas numeradas:",
             *([f"[{k}] {v}" for k, v in numeradas.items()] or ["(ninguna: no cites textualmente)"]),
         ]
-        guion = citas.depurar(_guion("\n".join(material), proveedor), numeradas, idioma)
+        borrador = _guion("\n".join(material), proveedor, numeradas if idioma != "es" else {})
+        guion = citas.depurar(borrador, numeradas, idioma)
         if indice == 0 and numero == primero:
             guion = f'LOCUTOR_1: Bienvenidos, hoy hablaremos de "{estado["titulo"]}"\n{guion}'
         usadas = {k: v for k, v in numeradas.items() if f"[{k}]" in guion}

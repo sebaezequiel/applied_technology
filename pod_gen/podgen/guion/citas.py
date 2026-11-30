@@ -25,6 +25,16 @@ def verificar(candidatas: list[str], original: str) -> list[str]:
     return presentes
 
 
+def copiadas(guion: str, originales: dict[str, str]) -> bool:
+    """True si alguna cita del guion repite el original en vez de traducirlo."""
+    for m in ENTRECOMILLADO.finditer(guion):
+        original = originales.get(f"C{m.group(5)}")
+        dentro = next(g for g in m.groups()[:3] if g is not None)
+        if original and verificar([dentro], original):
+            return True
+    return False
+
+
 def depurar(guion: str, verificadas: dict[str, str], idioma: str) -> str:
     def revisar(m: re.Match) -> str:
         dentro = next(g for g in m.groups()[:3] if g is not None)
