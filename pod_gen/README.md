@@ -25,3 +25,16 @@ para que lo escriba de nuevo, borralo.
 ```powershell
 .venv\Scripts\python -m scripts.probar_gemini
 ```
+
+## Primera prueba (2026-11-30)
+
+*A Philosophy of Software Design*, introducción (1.624 palabras), en un i7-8665U sin GPU. Solo guion, sin audio.
+
+| Modelo | Tiempo | Palabras | Citas verificadas |
+|---|---|---|---|
+| gemini-3.5-flash-lite | 8 s | 938 | 3 |
+| qwen2.5:7b (Ollama) | 673 s | 1.000 | 0 |
+
+```powershell
+.venv\Scripts\python -m scripts.primera_prueba "libro.epub" --capitulo 5
+```
