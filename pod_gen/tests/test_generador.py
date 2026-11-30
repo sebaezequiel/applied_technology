@@ -1,0 +1,105 @@
+import json
+
+import pytest
+
+from podgen import proyecto
+from podgen.guion import generador
+from podgen.proveedores.base import CupoAgotado, ErrorProveedor
+
+CITA = "complexity is the enemy"
+GUION = "LOCUTOR_1: Hablemos de «la complejidad es el enemigo»[C1].\nLOCUTOR_2: Dale."
+
+
+class Falso:
+    nombre = "falso"
+
+    def __init__(self, max_caracteres=100_000, guion=GUION, cortar_en=None):
+        self.max_caracteres = max_caracteres
+        self.guion = guion
+        self.cortar_en = cortar_en
+        self.llamadas = []
+
+    def generar(self, instrucciones, texto, esquema=None):
+        if self.cortar_en == len(self.llamadas):
+            self.cortar_en = None
+            raise CupoAgotado()
+        self.llamadas.append((instrucciones, texto, esquema))
+        if esquema:
+            return json.dumps({"idioma": "en", "ideas": ["idea clave uno"],
+                               "citas": [CITA, "frase inventada"], "terminos": ["modulo"]})
+        return self.guion
+
+
+def _libro(tmp_path, *textos):
+    return proyecto.crear(tmp_path, "Mi Libro", "", [(f"C{i}", t) for i, t in enumerate(textos, 1)])
+
+
+def test_no_pierde_texto():
+    texto = "\n\n".join(["una dos tres. " * 40, "palabra " * 300, "fin."])
+    trozos = generador.cortar(texto, 200)
+    assert all(len(t) <= 200 for t in trozos)
+    assert " ".join(trozos).split() == texto.split()
+
+
+def test_apertura_solo_primero(tmp_path):
+    c = _libro(tmp_path, f"{CITA}.", "otro texto")
+    assert generador.generar_capitulo(c, 1, Falso()) == ["cap_01"]
+    generador.generar_capitulo(c, 2, Falso())
+    uno = (c / "guiones/cap_01.txt").read_text("utf-8")
+    assert uno.startswith('LOCUTOR_1: Bienvenidos, hoy hablaremos de "Mi Libro"\n')
+    assert "Bienvenidos" not in (c / "guiones/cap_02.txt").read_text("utf-8")
+    assert "[C1]" in uno
+    guardadas = json.loads((c / "guiones/cap_01.citas.json").read_text("utf-8"))
+    assert guardadas == {"C1": CITA}
+
+
+def test_apertura_primer_seleccionado(tmp_path):
+    c = _libro(tmp_path, "indice", "texto")
+    estado = proyecto.leer(c)
+    estado["capitulos"][0]["seleccionado"] = False
+    proyecto.guardar(c, estado)
+    generador.generar_capitulo(c, 2, Falso())
+    assert "Bienvenidos" in (c / "guiones/cap_02.txt").read_text("utf-8")
+
+
+def test_dos_partes(tmp_path):
+    c = _libro(tmp_path, "palabra " * 6001)
+    assert generador.generar_capitulo(c, 1, Falso()) == ["cap_01_parte_1", "cap_01_parte_2"]
+    assert "Bienvenidos" in (c / "guiones/cap_01_parte_1.txt").read_text("utf-8")
+    assert "Bienvenidos" not in (c / "guiones/cap_01_parte_2.txt").read_text("utf-8")
+
+
+def test_reusa_notas(tmp_path):
+    c = _libro(tmp_path, "uno dos tres. " * 100)
+    p = Falso(max_caracteres=500, cortar_en=2)
+    with pytest.raises(CupoAgotado):
+        generador.generar_capitulo(c, 1, p)
+    generador.generar_capitulo(c, 1, p)
+    pedidos = [t for _, t, e in p.llamadas if e]
+    assert len(pedidos) == len(generador.cortar("uno dos tres. " * 100, 500))
+
+
+def test_no_sobrescribe_guion(tmp_path):
+    c = _libro(tmp_path, "texto")
+    proyecto.escribir_atomico(c / "guiones/cap_01.txt", "editado a mano")
+    p = Falso()
+    generador.generar_capitulo(c, 1, p)
+    assert (c / "guiones/cap_01.txt").read_text("utf-8") == "editado a mano"
+    assert not [x for x in p.llamadas if not x[2]]
+
+
+def test_ficha_pasa_al_siguiente(tmp_path):
+    c = _libro(tmp_path, "texto", "texto")
+    generador.generar_capitulo(c, 1, Falso())
+    p = Falso()
+    generador.generar_capitulo(c, 2, p)
+    assert "idea clave uno" in p.llamadas[-1][1]
+
+
+def test_reintenta_formato(tmp_path):
+    c = _libro(tmp_path, "texto")
+    p = Falso(guion="esto no es un guion")
+    with pytest.raises(ErrorProveedor):
+        generador.generar_capitulo(c, 1, p)
+    assert len([x for x in p.llamadas if not x[2]]) == 3
+    assert not (c / "guiones/cap_01.txt").exists()
