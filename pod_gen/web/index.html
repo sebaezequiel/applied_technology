@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pod_gen</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <h1>pod_gen</h1>
+    <section class="fila">
+      <label>Importar PDF o EPUB <input type="file" id="archivo" accept=".pdf,.epub"></label>
+      <label>Libro <select id="libros"></select></label>
+    </section>
+    <p id="aviso" role="status"></p>
+    <section id="libro" hidden>
+      <input id="titulo" aria-label="Título del libro">
+      <div class="fila">
+        <label>Locutor 1 <select id="voz1"></select></label>
+        <label>Locutor 2 <select id="voz2"></select></label>
+        <label>Si se agota el cupo
+          <select id="al_agotar">
+            <option value="esperar">esperar</option>
+            <option value="ollama">usar Ollama</option>
+          </select>
+        </label>
+      </div>
+      <ol id="capitulos"></ol>
+      <div class="fila">
+        <button id="generar">Generar</button>
+        <button id="pausar">Pausar</button>
+        <button id="abrir">Abrir carpeta</button>
+      </div>
+      <audio id="reproductor" controls hidden></audio>
+      <pre id="guion" hidden></pre>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

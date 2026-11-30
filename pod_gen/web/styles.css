@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+.fila { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin: .5rem 0; }
+#titulo { width: 100%; box-sizing: border-box; font-size: 1.3rem; padding: .4rem; }
+#capitulos { list-style: none; padding: 0; }
+#capitulos li { padding: .5rem 0; border-bottom: 1px solid #8884; }
+#capitulos small { display: block; opacity: .75; margin-left: 1.6rem; }
+#capitulos li > .fila { margin-left: 1.6rem; }
+button { padding: .35rem .8rem; cursor: pointer; }
+audio { width: 100%; }
+pre { white-space: pre-wrap; padding: 1rem; border: 1px solid #8884; border-radius: .4rem; }
+[hidden] { display: none; }
