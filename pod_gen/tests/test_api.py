@@ -88,7 +88,7 @@ def test_host_y_origen_ajenos(entorno):
 def test_pagina_y_voces(entorno):
     _, cliente = entorno
     assert "pod_gen" in cliente.get("/").text
-    assert "es_AR-daniela-high" in cliente.get("/api/voces").json()
+    assert "es-AR-TomasNeural" in cliente.get("/api/voces").json()
     assert cliente.get("/api/situacion").json()["activo"] is False
 
 

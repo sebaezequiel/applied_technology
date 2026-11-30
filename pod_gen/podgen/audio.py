@@ -1,7 +1,11 @@
-"""Guion -> MP3 con Piper: una voz por locutor."""
+"""Guion -> MP3 con una voz por locutor.
+
+Dos motores: edge-tts (en línea; envía el guion a Microsoft) y Piper (local).
+"""
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import lameenc
@@ -13,11 +17,18 @@ from podgen.guion import formato
 FRECUENCIA = 22050
 SILENCIO_SEGUNDOS = 0.35
 
-VOCES = [
+INTENTOS_EDGE = 3
+
+# Voces de edge-tts (masculinas) con el ajuste de tono de cada una.
+VOCES_EDGE = {"es-AR-TomasNeural": "+0Hz", "es-MX-JorgeNeural": "+15Hz"}
+
+VOCES_PIPER = [
     "es_AR-daniela-high", "es_ES-carlfm-x_low", "es_ES-davefx-medium", "es_ES-mls_10246-low",
     "es_ES-mls_9972-low", "es_ES-sharvard-medium", "es_MX-ald-medium", "es_MX-ald-x_low",
     "es_MX-claude-high",
 ]
+
+VOCES = [*VOCES_EDGE, *VOCES_PIPER]
 
 
 def cargar_voz(nombre: str, raiz_voces: Path):
@@ -59,8 +70,49 @@ def pcm(intervenciones: list[tuple[str, str]], voces: dict[str, str], obtener) -
     return np.concatenate(partes)
 
 
-def generar(guion: Path, destino: Path, voces: dict[str, str], raiz_voces: Path, cargar=None) -> None:
+def pedir_a_edge(texto: str, voz: str, tono: str) -> bytes:
+    import edge_tts
+
+    comunicar = edge_tts.Communicate(texto, voz, pitch=tono)
+    sonido = b"".join(f["data"] for f in comunicar.stream_sync() if f["type"] == "audio")
+    if not sonido:
+        raise RuntimeError("respuesta sin audio")
+    return sonido
+
+
+def _mp3_de_edge(intervenciones: list[tuple[str, str]], voces: dict[str, str], pedir) -> bytes:
+    """Un MP3 por intervención, todos con el mismo formato, puestos uno tras otro."""
+    partes = []
+    for locutor, frase in intervenciones:
+        texto = formato.para_voz(frase)
+        if not texto:
+            continue
+        voz = voces[locutor]
+        for intento in range(1, INTENTOS_EDGE + 1):
+            try:
+                partes.append(pedir(texto, voz, VOCES_EDGE[voz]))
+                break
+            except Exception as error:
+                if intento == INTENTOS_EDGE:
+                    raise RuntimeError(
+                        "No se pudo generar la voz con edge-tts. Revisá la conexión a internet "
+                        f"({type(error).__name__}).") from error
+                time.sleep(2 * intento)
+    if not partes:
+        raise RuntimeError("El guion no tiene nada que leer.")
+    return b"".join(partes)
+
+
+def generar(guion: Path, destino: Path, voces: dict[str, str], raiz_voces: Path,
+            cargar=None, edge=None) -> None:
     intervenciones = formato.leer(guion.read_text("utf-8-sig"))
+    en_linea = {voz in VOCES_EDGE for voz in voces.values()}
+    if len(en_linea) > 1:
+        raise RuntimeError("Las dos voces deben ser del mismo motor (edge-tts o Piper).")
+    if en_linea == {True}:
+        proyecto.escribir_atomico(
+            destino, _mp3_de_edge(intervenciones, voces, edge or pedir_a_edge))
+        return
     cargar = cargar or cargar_voz
     cargadas = {}
 

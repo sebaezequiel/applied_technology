@@ -124,3 +124,10 @@ de guiones mal formados, y tests.
 5. **Citas:** solo las frases presentadas como cita textual van marcadas y se verifican. Si una no
    coincide, no se presenta como cita (se reintenta o se elimina). Las paráfrasis no se verifican.
    El texto original de cada cita verificada se guarda junto al guion (`cap_01.citas.json`).
+
+## Cambio de voces (decidido por el usuario, 2026-11-30)
+
+El usuario pidió dos voces masculinas, una argentina de tono normal y una mexicana más aguda. Piper no
+tiene voz argentina masculina, así que el motor predeterminado pasa a ser `edge-tts`:
+`es-AR-TomasNeural` y `es-MX-JorgeNeural` (+15 Hz). Requiere internet y envía el guion a Microsoft.
+Piper queda como alternativa local.

@@ -12,7 +12,7 @@ def test_crear_no_pisa(tmp_path):
     assert b.name == a.name + "_2"
     assert (a / "capitulos/cap_01.txt").read_text("utf-8") == "hola mundo"
     estado = proyecto.leer(a)
-    assert estado["voces"] == {"LOCUTOR_1": "es_AR-daniela-high", "LOCUTOR_2": "es_MX-ald-medium"}
+    assert estado["voces"] == {"LOCUTOR_1": "es-AR-TomasNeural", "LOCUTOR_2": "es-MX-JorgeNeural"}
     assert estado["al_agotar"] == "esperar"
     cap = estado["capitulos"][0]
     assert (cap["numero"], cap["palabras"], cap["estado"], cap["seleccionado"]) == (1, 2, "pendiente", True)

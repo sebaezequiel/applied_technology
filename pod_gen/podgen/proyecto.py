@@ -7,7 +7,7 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
-VOCES_PREDETERMINADAS = {"LOCUTOR_1": "es_AR-daniela-high", "LOCUTOR_2": "es_MX-ald-medium"}
+VOCES_PREDETERMINADAS = {"LOCUTOR_1": "es-AR-TomasNeural", "LOCUTOR_2": "es-MX-JorgeNeural"}
 
 
 def escribir_atomico(ruta: Path, datos: str | bytes) -> None:

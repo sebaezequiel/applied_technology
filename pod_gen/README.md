@@ -10,7 +10,12 @@ Convierte un PDF o EPUB en un podcast en español, un MP3 por capítulo, con dos
 
 Opcionales en `.env`: `GEMINI_MODEL`, `OLLAMA_MODEL`, `OLLAMA_URL`, `OLLAMA_NUM_CTX`.
 
-La primera vez que se usa una voz, Piper la descarga en `voces/`. Cada libro queda en
+Voces predeterminadas (edge-tts, gratis, necesitan internet y envían el guion a Microsoft):
+Tomás (Argentina) como locutor 1 y Jorge (México, tono algo más agudo) como locutor 2.
+Como alternativa local hay voces de Piper, que se descargan en `voces/` la primera vez que se usan.
+Las dos voces de un libro tienen que ser del mismo motor.
+
+Cada libro queda en
 `podcast_<nombre>/` con `capitulos/`, `guiones/`, `audio/`, `ficha.md` y `estado.json`.
 
 Para corregir un guion, editá el `.txt` y pulsá "Regenerar audio". La app nunca sobrescribe un guion:
@@ -28,7 +33,8 @@ para que lo escriba de nuevo, borralo.
 
 ## Primera prueba (2026-11-30)
 
-*A Philosophy of Software Design*, introducción (1.624 palabras), en un i7-8665U sin GPU. Solo guion, sin audio.
+*A Philosophy of Software Design*, introducción (1.624 palabras), en un i7-8665U sin GPU. Tiempos del guion, sin audio.
+Audio con edge-tts del guion de Gemini: unos 5,6 min de audio generados en 64 s.
 
 | Modelo | Tiempo | Palabras | Citas verificadas |
 |---|---|---|---|
