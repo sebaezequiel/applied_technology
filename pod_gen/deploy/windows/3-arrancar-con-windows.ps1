@@ -31,12 +31,15 @@ $PodGenDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $PythonW = "$PodGenDir\.venv\Scripts\pythonw.exe"
 $Acceso = Join-Path ([Environment]::GetFolderPath("Startup")) "pod_gen.lnk"
 
+# Solo las dos formas en que se abre pod_gen (este script e iniciar.bat).
+$EsPodGen = '\s-m\s+(podgen\.fondo|uvicorn\s+--factory\s+podgen\.api:app_local)(\s|$)'
+
 function Cerrar-PodGen {
     $Conexiones = @(Get-NetTCPConnection -LocalPort $Puerto -State Listen -ErrorAction SilentlyContinue)
     foreach ($c in $Conexiones) {
         $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($c.OwningProcess)"
         if (-not $p) { continue }
-        if ($p.CommandLine -notmatch "podgen") { Fallar "Otro programa usa el puerto $Puerto." }
+        if ($p.CommandLine -notmatch $EsPodGen) { Fallar "Otro programa usa el puerto $Puerto." }
         Stop-Process -Id $p.ProcessId -Force
     }
     for ($i = 0; $i -lt 20; $i++) {
