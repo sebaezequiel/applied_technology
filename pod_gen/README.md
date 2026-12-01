@@ -38,7 +38,17 @@ Si un audio no los tiene, volvé a generarlo.
 ## Desde el celular
 
 Desde el celular se puede hacer todo (importar, generar, escuchar) menos "Abrir carpeta". Los datos
-quedan en la PC, que tiene que estar encendida y con pod_gen abierta (`iniciar.bat`).
+quedan en la PC, que tiene que estar encendida y con pod_gen abierta (`iniciar.bat` o el arranque
+automático).
+
+Para que arranque sola, sin ventana, al iniciar sesión en Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\windows\3-arrancar-con-windows.ps1
+```
+
+Con eso ya no hace falta `iniciar.bat`. Después de actualizar el código, ejecutá el mismo comando para
+reiniciarla. Con `-Quitar` al final se deshace. Los mensajes quedan en `_registro/pod_gen.log`.
 
 Con [Tailscale](https://tailscale.com) instalado y HTTPS activado (los pasos están en
 [la guía de Audix](../audix/deploy/windows/despliegue.md)), una sola vez:
