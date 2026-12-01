@@ -7,7 +7,10 @@ from ebooklib import epub
 from podgen.capitulos import importar
 
 
-def _epub(ruta, con_suelto=False):
+PNG = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 12, 18), False).tobytes("png")
+
+
+def _epub(ruta, con_suelto=False, portada=None):
     libro = epub.EpubBook()
     libro.set_identifier("x")
     libro.set_title("Mi libro")
@@ -28,6 +31,8 @@ def _epub(ruta, con_suelto=False):
     libro.spine = spine
     libro.add_item(epub.EpubNcx())
     libro.add_item(epub.EpubNav())
+    if portada:
+        libro.set_cover("tapa.png", portada, create_page=False)
     epub.write_epub(str(ruta), libro)
     return ruta
 
@@ -140,3 +145,24 @@ def test_pdf_si_no_encuentra_el_titulo_conserva_ambos_nombres(tmp_path):
     _, _, caps = importar.extraer(ruta)
     assert [t for t, _ in caps] == ["Uno", "Dos / Tres"]
     assert "aves" in caps[1][1]
+
+
+def test_portada_del_epub(tmp_path):
+    ruta = _epub(tmp_path / "l.epub", portada=PNG)
+    assert importar.portada(ruta) == (".png", PNG)
+
+
+def test_portada_del_pdf_es_la_primera_pagina(tmp_path):
+    extension, datos = importar.portada(_pdf(tmp_path / "l.pdf", PAGINAS))
+    assert extension == ".jpg" and datos[:2] == bytes([0xFF, 0xD8])
+    assert pymupdf.Pixmap(datos).width == 600
+
+
+def test_epub_sin_portada(tmp_path):
+    assert importar.portada(_epub(tmp_path / "l.epub")) is None
+
+
+@pytest.mark.parametrize("nombre", ["x.pdf", "x.epub"])
+def test_portada_ilegible_no_falla(tmp_path, nombre):
+    (tmp_path / nombre).write_bytes(b"basura" * 20)
+    assert importar.portada(tmp_path / nombre) is None

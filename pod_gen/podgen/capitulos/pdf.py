@@ -257,6 +257,18 @@ def _ubicar(cortes: list[tuple[str, int]], paginas: list[list[str]]) -> list[tup
     return ubicados
 
 
+ANCHO_PORTADA = 600
+
+
+def portada(origen) -> tuple[str, bytes]:
+    """La primera página, dibujada como imagen."""
+    with pymupdf.open(stream=origen.read_bytes(), filetype="pdf") as doc:
+        pagina = doc[0]
+        escala = ANCHO_PORTADA / pagina.rect.width
+        imagen = pagina.get_pixmap(matrix=pymupdf.Matrix(escala, escala), alpha=False)
+        return ".jpg", imagen.tobytes("jpg", jpg_quality=85)
+
+
 def extraer(origen) -> tuple[str, str, list[tuple[str, str]]]:
     # Desde memoria: con un PDF dañado pymupdf puede dejar el archivo tomado.
     with pymupdf.open(stream=origen.read_bytes(), filetype="pdf") as doc:

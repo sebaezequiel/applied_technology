@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import numpy as np
@@ -70,7 +71,7 @@ def _edge(registro, fallos=0):
             pendientes[0] -= 1
             raise OSError("sin red")
         registro.append((texto, voz, tono))
-        return f"<{voz}>".encode()
+        return f"<{voz}>".encode(), []
 
     return pedir
 
@@ -123,3 +124,64 @@ def test_edge_aguanta_cuatro_cortes_seguidos(tmp_path, monkeypatch):
     destino = tmp_path / "a.mp3"
     audio.generar(_guion(tmp_path), destino, MULTILINGUES, tmp_path, edge=_edge([], fallos=4))
     assert destino.exists()
+
+
+def _subtitulos(destino):
+    return json.loads(destino.with_name("a.subtitulos.json").read_text("utf-8"))
+
+
+def test_edge_guarda_subtitulos_con_tiempos_acumulados(tmp_path):
+    def pedir(texto, voz, tono):  # 12000 bytes a 48 kbps son 2 segundos
+        marcas = {"Uno. Dos.": [(0.1, "Uno"), (1.2, "Dos")], "Tres": [(0.1, "Tres")]}
+        return b"x" * 12000, marcas[texto]
+
+    destino = tmp_path / "a.mp3"
+    audio.generar(_guion(tmp_path, "LOCUTOR_1: Uno. Dos.\nLOCUTOR_2: Tres [C1]\n"), destino, PAREJA,
+                  tmp_path, edge=pedir)
+    assert _subtitulos(destino) == [
+        {"inicio": 0.0, "fin": 1.2, "texto": "Uno."},
+        {"inicio": 1.2, "fin": 2.0, "texto": "Dos."},
+        {"inicio": 2.0, "fin": 4.0, "texto": "Tres"},
+    ]
+
+
+def test_piper_guarda_subtitulos_contando_muestras(tmp_path):
+    registro = []
+    destino = tmp_path / "a.mp3"
+    audio.generar(_guion(tmp_path, "LOCUTOR_1: Uno. Dos.\nLOCUTOR_2: Tres.\n"), destino, VOCES, tmp_path,
+                  cargar=_cargar(registro))
+    assert [texto for _, texto in registro] == ["Uno.", "Dos.", "Tres."]
+    assert _subtitulos(destino) == [
+        {"inicio": 0.0, "fin": 1.0, "texto": "Uno."},
+        {"inicio": 1.0, "fin": 2.0, "texto": "Dos."},
+        {"inicio": 2.35, "fin": 3.35, "texto": "Tres."},
+    ]
+
+
+def test_si_falla_conserva_audio_y_subtitulos(tmp_path, monkeypatch):
+    monkeypatch.setattr(audio.time, "sleep", lambda s: None)
+    destino = tmp_path / "a.mp3"
+    audio.generar(_guion(tmp_path), destino, PAREJA, tmp_path, edge=_edge([]))
+    antes = destino.read_bytes(), destino.with_name("a.subtitulos.json").read_bytes()
+    with pytest.raises(RuntimeError):
+        audio.generar(_guion(tmp_path, "LOCUTOR_1: Otro\nLOCUTOR_2: Texto\n"), destino, PAREJA, tmp_path,
+                      edge=_edge([], fallos=99))
+    assert (destino.read_bytes(), destino.with_name("a.subtitulos.json").read_bytes()) == antes
+
+
+def test_edge_pide_marcas_por_palabra(monkeypatch):
+    import edge_tts
+
+    pedidos = []
+
+    class Falso:
+        def __init__(self, texto, voz, **opciones):
+            pedidos.append(opciones)
+
+        def stream_sync(self):
+            yield {"type": "audio", "data": b"ab"}
+            yield {"type": "WordBoundary", "offset": 12_500_000, "duration": 1, "text": "Hola"}
+
+    monkeypatch.setattr(edge_tts, "Communicate", Falso)
+    assert audio.pedir_a_edge("Hola", "v", "+0Hz") == (b"ab", [(1.25, "Hola")])
+    assert pedidos == [{"pitch": "+0Hz", "boundary": "WordBoundary"}]

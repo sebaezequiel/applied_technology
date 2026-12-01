@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from podgen import api, cola, config, proyecto
-from tests.test_importar import _epub
+from tests.test_importar import PNG, _epub
 
 BASE = "http://127.0.0.1:8010"
 
@@ -22,8 +22,8 @@ def entorno(tmp_path, monkeypatch):
     return tmp_path, TestClient(api.crear_app(cfg, c), base_url=BASE)
 
 
-def _subir(tmp_path, cliente):
-    ruta = _epub(tmp_path / "l.epub")
+def _subir(tmp_path, cliente, portada=None):
+    ruta = _epub(tmp_path / "l.epub", portada=portada)
     return cliente.post("/api/libros", files={"archivo": ("l.epub", ruta.read_bytes())})
 
 
@@ -106,3 +106,52 @@ def test_epub_con_estructura_rota(entorno):
     r = cliente.post("/api/libros", files={"archivo": ("x.epub", datos.getvalue())})
     assert r.status_code == 400 and "dañado" in r.json()["detail"]
     assert cliente.get("/api/libros").json() == []
+
+
+def test_portada(entorno):
+    tmp, cliente = entorno
+    libro = _subir(tmp, cliente, portada=PNG).json()
+    url = f"/api/libros/{libro['id']}/portada"
+    assert libro["portada"] == url
+    assert cliente.get("/api/libros").json() == [
+        {"id": libro["id"], "titulo": "Mi libro", "autor": "Ana", "portada": url, "episodios": 0}]
+    r = cliente.get(url)
+    assert r.content == PNG and r.headers["content-type"] == "image/png"
+
+
+def test_libro_sin_portada_ni_la_clave_en_su_estado(entorno):
+    tmp, cliente = entorno
+    libro = _subir(tmp, cliente).json()["id"]
+    estado = proyecto.leer(tmp / libro)
+    estado.pop("portada")  # un libro cargado con la versión anterior
+    proyecto.guardar(tmp / libro, estado)
+    assert cliente.get(f"/api/libros/{libro}").json()["portada"] is None
+    assert cliente.get("/api/libros").json()[0]["portada"] is None
+    assert cliente.get(f"/api/libros/{libro}/portada").status_code == 404
+
+
+def test_subtitulos_y_audios(entorno):
+    tmp, cliente = entorno
+    libro = _subir(tmp, cliente).json()["id"]
+    carpeta = tmp / libro
+    estado = proyecto.leer(carpeta)
+    estado["capitulos"][0]["episodios"] = ["cap_01"]
+    proyecto.guardar(carpeta, estado)
+    proyecto.escribir_atomico(carpeta / "audio/cap_01.subtitulos.json",
+                              '[{"inicio": 0, "fin": 1, "texto": "a"}]')
+    url = f"/api/libros/{libro}/subtitulos/cap_01"
+    assert cliente.get(url).status_code == 404  # sin audio no hay subtítulos que mostrar
+    assert cliente.get(f"/api/libros/{libro}").json()["audios"] == []
+    proyecto.escribir_atomico(carpeta / "audio/cap_01.mp3", b"mp3")
+    assert cliente.get(url).json() == [{"inicio": 0, "fin": 1, "texto": "a"}]
+    assert cliente.get(f"/api/libros/{libro}").json()["audios"] == ["cap_01"]
+    assert cliente.get("/api/libros").json()[0]["episodios"] == 1
+    assert cliente.get(f"/api/libros/{libro}/subtitulos/cap_02").status_code == 404
+
+
+def test_audio_permite_saltar(entorno):
+    tmp, cliente = entorno
+    libro = _subir(tmp, cliente).json()["id"]
+    proyecto.escribir_atomico(tmp / libro / "audio/cap_01.mp3", b"0123456789")
+    r = cliente.get(f"/api/libros/{libro}/audio/cap_01", headers={"range": "bytes=2-4"})
+    assert r.status_code == 206 and r.content == b"234"

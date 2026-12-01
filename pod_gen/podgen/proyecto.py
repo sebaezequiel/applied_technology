@@ -1,4 +1,4 @@
-"""Carpeta de un libro: capítulos, estado.json y ficha.md."""
+"""Carpeta de un libro: capítulos, portada, estado.json y ficha.md."""
 
 import json
 import os
@@ -29,7 +29,9 @@ def _nombre_seguro(titulo: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", plano.lower()).strip("_")[:80] or "libro"
 
 
-def crear(raiz: Path, titulo: str, autor: str, capitulos: list[tuple[str, str]]) -> Path:
+def crear(raiz: Path, titulo: str, autor: str, capitulos: list[tuple[str, str]],
+          portada: tuple[str, bytes] | None = None) -> Path:
+    """`portada` es (extensión, contenido de la imagen)."""
     base = f"podcast_{_nombre_seguro(titulo)}"
     carpeta, n = raiz / base, 1
     while carpeta.exists():
@@ -44,10 +46,14 @@ def crear(raiz: Path, titulo: str, autor: str, capitulos: list[tuple[str, str]])
             "seleccionado": True, "estado": "pendiente", "error": None,
             "modelo": None, "segundos": None, "episodios": [],
         })
+    nombre_portada = None
+    if portada:
+        nombre_portada = f"portada{portada[0]}"
+        escribir_atomico(carpeta / nombre_portada, portada[1])
     # estado.json se escribe al final: sin él, la carpeta no cuenta como libro.
     guardar(carpeta, {
         "titulo": titulo, "autor": autor, "voces": dict(VOCES_PREDETERMINADAS),
-        "al_agotar": "esperar", "capitulos": lista,
+        "al_agotar": "esperar", "capitulos": lista, "portada": nombre_portada,
     })
     return carpeta
 

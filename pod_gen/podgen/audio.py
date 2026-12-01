@@ -1,8 +1,9 @@
-"""Guion -> MP3 con una voz por locutor.
+"""Guion -> MP3 con una voz por locutor, más las frases con sus tiempos para los subtítulos.
 
 Dos motores: edge-tts (en línea; envía el guion a Microsoft) y Piper (local).
 """
 
+import json
 import subprocess
 import sys
 import time
@@ -11,11 +12,13 @@ from pathlib import Path
 import lameenc
 import numpy as np
 
-from podgen import proyecto
+from podgen import proyecto, subtitulos
 from podgen.guion import formato
 
 FRECUENCIA = 22050
 SILENCIO_SEGUNDOS = 0.35
+
+BYTES_POR_SEGUNDO_EDGE = 6000  # MP3 de 48 kbps constantes, el formato fijo de edge-tts
 
 INTENTOS_EDGE = 5  # las voces multilingües cortan la conexión de forma intermitente
 
@@ -55,36 +58,53 @@ def remuestrear(muestras: np.ndarray, hz: int) -> np.ndarray:
     return np.interp(posiciones, np.arange(len(muestras)), muestras).astype(np.int16)
 
 
-def pcm(intervenciones: list[tuple[str, str]], voces: dict[str, str], obtener) -> np.ndarray:
+def pcm(intervenciones: list[tuple[str, str]], voces: dict[str, str], obtener,
+        frases: list | None = None) -> np.ndarray:
+    """Muestras de todo el guion. En `frases` se anotan los tiempos de los subtítulos."""
     silencio = np.zeros(int(SILENCIO_SEGUNDOS * FRECUENCIA), dtype=np.int16)
-    partes = []
+    partes, muestras_hechas = [], 0
     for locutor, frase in intervenciones:
         texto = formato.para_voz(frase)
         if not texto:
             continue
         if partes:
             partes.append(silencio)
-        for trozo in obtener(voces[locutor]).synthesize(texto):
-            muestras = np.frombuffer(trozo.audio_int16_bytes, dtype=np.int16)
-            partes.append(remuestrear(muestras, trozo.sample_rate))
+            muestras_hechas += len(silencio)
+        # Oración por oración, para saber cuándo suena cada una.
+        for _, oracion in subtitulos.partir(texto, maximo=None):
+            antes = muestras_hechas
+            for trozo in obtener(voces[locutor]).synthesize(oracion):
+                muestras = np.frombuffer(trozo.audio_int16_bytes, dtype=np.int16)
+                partes.append(remuestrear(muestras, trozo.sample_rate))
+                muestras_hechas += len(partes[-1])
+            if frases is not None:
+                frases += subtitulos.alinear(
+                    oracion, [], antes / FRECUENCIA, (muestras_hechas - antes) / FRECUENCIA)
     if not partes:
         raise RuntimeError("El guion no tiene nada que leer.")
     return np.concatenate(partes)
 
 
-def pedir_a_edge(texto: str, voz: str, tono: str) -> bytes:
+def pedir_a_edge(texto: str, voz: str, tono: str) -> tuple[bytes, list[tuple[float, str]]]:
+    """El MP3 y (segundo, palabra) de cada palabra dicha."""
     import edge_tts
 
-    comunicar = edge_tts.Communicate(texto, voz, pitch=tono)
-    sonido = b"".join(f["data"] for f in comunicar.stream_sync() if f["type"] == "audio")
+    comunicar = edge_tts.Communicate(texto, voz, pitch=tono, boundary="WordBoundary")
+    sonido, palabras = bytearray(), []
+    for parte in comunicar.stream_sync():
+        if parte["type"] == "audio":
+            sonido += parte["data"]
+        elif parte["type"] == "WordBoundary":  # los tiempos vienen en unidades de 100 ns
+            palabras.append((parte["offset"] / 10_000_000, parte["text"]))
     if not sonido:
         raise RuntimeError("respuesta sin audio")
-    return sonido
+    return bytes(sonido), palabras
 
 
-def _mp3_de_edge(intervenciones: list[tuple[str, str]], voces: dict[str, str], pedir) -> bytes:
+def _mp3_de_edge(intervenciones: list[tuple[str, str]], voces: dict[str, str],
+                 pedir) -> tuple[bytes, list[dict]]:
     """Un MP3 por intervención, todos con el mismo formato, puestos uno tras otro."""
-    partes = []
+    partes, frases, segundos = [], [], 0.0
     for locutor, frase in intervenciones:
         texto = formato.para_voz(frase)
         if not texto:
@@ -92,7 +112,7 @@ def _mp3_de_edge(intervenciones: list[tuple[str, str]], voces: dict[str, str], p
         voz = voces[locutor]
         for intento in range(1, INTENTOS_EDGE + 1):
             try:
-                partes.append(pedir(texto, voz, VOCES_EDGE[voz]))
+                sonido, palabras = pedir(texto, voz, VOCES_EDGE[voz])
                 break
             except Exception as error:
                 if intento == INTENTOS_EDGE:
@@ -100,9 +120,19 @@ def _mp3_de_edge(intervenciones: list[tuple[str, str]], voces: dict[str, str], p
                         "No se pudo generar la voz con edge-tts. Revisá la conexión a internet "
                         f"({type(error).__name__}).") from error
                 time.sleep(2 * intento)
+        duracion = len(sonido) / BYTES_POR_SEGUNDO_EDGE
+        frases += subtitulos.alinear(texto, palabras, segundos, duracion)
+        segundos += duracion
+        partes.append(sonido)
     if not partes:
         raise RuntimeError("El guion no tiene nada que leer.")
-    return b"".join(partes)
+    return b"".join(partes), frases
+
+
+def _guardar(destino: Path, mp3: bytes, frases: list[dict]) -> None:
+    # El MP3 va último: su existencia es lo que marca el episodio como hecho.
+    proyecto.escribir_atomico(subtitulos.ruta(destino), json.dumps(frases, ensure_ascii=False))
+    proyecto.escribir_atomico(destino, mp3)
 
 
 def generar(guion: Path, destino: Path, voces: dict[str, str], raiz_voces: Path,
@@ -112,8 +142,7 @@ def generar(guion: Path, destino: Path, voces: dict[str, str], raiz_voces: Path,
     if len(en_linea) > 1:
         raise RuntimeError("Las dos voces deben ser del mismo motor (edge-tts o Piper).")
     if en_linea == {True}:
-        proyecto.escribir_atomico(
-            destino, _mp3_de_edge(intervenciones, voces, edge or pedir_a_edge))
+        _guardar(destino, *_mp3_de_edge(intervenciones, voces, edge or pedir_a_edge))
         return
     cargar = cargar or cargar_voz
     cargadas = {}
@@ -128,5 +157,7 @@ def generar(guion: Path, destino: Path, voces: dict[str, str], raiz_voces: Path,
     codificador.set_in_sample_rate(FRECUENCIA)
     codificador.set_channels(1)
     codificador.set_quality(2)
-    mp3 = codificador.encode(pcm(intervenciones, voces, obtener).tobytes()) + codificador.flush()
-    proyecto.escribir_atomico(destino, bytes(mp3))
+    frases: list[dict] = []
+    muestras = pcm(intervenciones, voces, obtener, frases)
+    mp3 = codificador.encode(muestras.tobytes()) + codificador.flush()
+    _guardar(destino, bytes(mp3), frases)

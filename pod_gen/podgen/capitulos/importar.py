@@ -19,6 +19,15 @@ def _tiene_drm(ruta: Path) -> bool:
         for e in raiz.iter() if e.tag.endswith("CipherReference"))
 
 
+def portada(ruta: Path) -> tuple[str, bytes] | None:
+    """(extensión, contenido) o None: un libro sin portada se importa igual."""
+    modulo = {".epub": epub, ".pdf": pdf}.get(ruta.suffix.lower())
+    try:
+        return modulo.portada(ruta) if modulo else None
+    except Exception:
+        return None
+
+
 def extraer(ruta: Path) -> tuple[str, str, list[tuple[str, str]]]:
     extension = ruta.suffix.lower()
     if extension not in (".pdf", ".epub"):

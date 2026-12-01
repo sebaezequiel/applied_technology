@@ -13,4 +13,4 @@ piper-tts>=1.4
 lameenc>=1.7
 python-dotenv>=1
 pytest>=8
-edge-tts>=7
+edge-tts>=7.2
