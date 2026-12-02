@@ -3,6 +3,7 @@
 El servidor escucha solo en 127.0.0.1: la única entrada desde otro dispositivo es el proxy.
 """
 
+import json
 import mimetypes
 import os
 import re
@@ -178,10 +179,19 @@ def crear_app(cfg, cola) -> FastAPI:
         return [e for c in estado["capitulos"] for e in c["episodios"]
                 if (carpeta / "audio" / f"{e}.mp3").exists()]
 
+    def duracion(carpeta: Path, episodio: str) -> float | None:
+        """Lo que dura un audio: donde termina su última frase."""
+        try:
+            frases = json.loads((carpeta / "audio" / f"{episodio}.subtitulos.json").read_text("utf-8"))
+            return round(frases[-1]["fin"], 1)
+        except (OSError, ValueError, LookupError, TypeError):
+            return None
+
     def ver(carpeta: Path) -> dict:
         estado = proyecto.leer(carpeta)
+        lista = audios(carpeta, estado)
         return {"id": carpeta.name, **estado, "portada": url_portada(carpeta, estado),
-                "audios": audios(carpeta, estado)}
+                "audios": lista, "duraciones": {e: duracion(carpeta, e) for e in lista}}
 
     def libre(carpeta: Path) -> None:
         if cola.ocupado_con(carpeta):
@@ -238,6 +248,19 @@ def crear_app(cfg, cola) -> FastAPI:
                 capitulo["seleccionado"] = capitulo["numero"] in cambios.seleccion
         proyecto.guardar(carpeta, estado)
         return ver(carpeta)
+
+    @app.delete("/api/libros/{libro}", status_code=204)
+    def eliminar(libro: str):
+        carpeta = carpeta_de(libro)
+        libre(carpeta)
+        # Primero estado.json: si algo queda tomado, la carpeta ya no aparece como libro.
+        (carpeta / "estado.json").unlink()
+        try:
+            shutil.rmtree(carpeta)
+        except OSError:
+            raise HTTPException(
+                500, f"El libro se quitó, pero quedaron archivos en uso en {carpeta}.") from None
+        return Response(status_code=204)
 
     @app.post("/api/libros/{libro}/generar")
     def generar(libro: str):
@@ -309,4 +332,5 @@ def crear_app(cfg, cola) -> FastAPI:
 
 def app_local() -> FastAPI:
     cfg = config.cargar(RAIZ)
+    config.migrar(RAIZ, cfg.raiz_libros)  # libros que hayan quedado junto al código
     return crear_app(cfg, Cola(cfg, Gemini(cfg), Ollama(cfg)))

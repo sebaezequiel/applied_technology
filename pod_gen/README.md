@@ -17,6 +17,11 @@ conservan sus voces hasta que se cambien allí.
 Como alternativa local hay voces de Piper, que se descargan en `voces/` la primera vez que se usan.
 Las dos voces de un libro tienen que ser del mismo motor.
 
+Los datos no se guardan junto al código sino en `C:\pod_gen-data` (como `C:\audix-data` en Audix):
+libros, voces de Piper, clave (`_seguridad/`) y registro (`_registro/`). Para usar otra carpeta, poné
+`POD_GEN_DATA_DIR=...` en el `.env`. Al arrancar, la app mueve ahí lo que haya quedado en la carpeta
+del código, sin pisar nada que ya exista en destino.
+
 Cada libro queda en `podcast_<nombre>/` con `capitulos/`, `guiones/`, `audio/`, la portada,
 `ficha.md` y `estado.json`. La portada es la del EPUB o, en un PDF, la primera página.
 
@@ -48,7 +53,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy\windows\3-arrancar-con-windows
 ```
 
 Con eso ya no hace falta `iniciar.bat`. Después de actualizar el código, ejecutá el mismo comando para
-reiniciarla. Con `-Quitar` al final se deshace. Los mensajes quedan en `_registro/pod_gen.log`.
+reiniciarla. Con `-Quitar` al final se deshace. Los mensajes quedan en `C:\pod_gen-data\_registro\pod_gen.log`.
 
 Con [Tailscale](https://tailscale.com) instalado y HTTPS activado (los pasos están en
 [la guía de Audix](../audix/deploy/windows/despliegue.md)), una sola vez:

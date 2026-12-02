@@ -68,4 +68,13 @@ const Memoria = {
       // Sin almacenamiento: la preferencia dura hasta cerrar la página.
     }
   },
+  borrarDesde(prefijo) {
+    try {
+      for (const clave of Object.keys(localStorage)) {
+        if (clave.startsWith(`podgen:${prefijo}`)) localStorage.removeItem(clave);
+      }
+    } catch {
+      // Sin almacenamiento no hay nada guardado.
+    }
+  },
 };

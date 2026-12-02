@@ -1,13 +1,13 @@
 // Biblioteca, libro y navegación entre pantallas (por #, para que funcione "atrás").
 
-let libro = null; // el de la pantalla de libro
+let libro = null; // el de las pantallas de libro (escuchar) y de generar
 let situacion = { activo: false, mensaje: "" };
 let enLaPc = false;
 let huella = "";
 let navegacion = 0;
 let pasos = 0; // pantallas recorridas dentro de la app
 
-const VISTAS = ["biblioteca", "libro", "reproductor"];
+const VISTAS = ["biblioteca", "libro", "generar", "reproductor"];
 let vista = "";
 
 function ver(nombre) {
@@ -54,25 +54,77 @@ async function pintarBiblioteca() {
   $("estanteria").replaceChildren(...libros.map(tarjeta));
 }
 
-// ---------- Libro ----------
+// ---------- Libro: escuchar ----------
 
 function duracion(segundos) {
   return segundos == null ? "" : `${Math.floor(segundos / 60)} min ${segundos % 60} s`;
 }
+
+// 754 → "12:34"; 3725 → "1:02:05"
+function reloj(segundos) {
+  const s = Math.round(segundos);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  const resto = `${h ? String(m).padStart(2, "0") : m}:${String(s % 60).padStart(2, "0")}`;
+  return h ? `${h}:${resto}` : resto;
+}
+
+function largo(segundos) {
+  const minutos = Math.round(segundos / 60);
+  if (minutos < 60) return `${minutos} min`;
+  return `${Math.floor(minutos / 60)} h ${minutos % 60} min`;
+}
+
+function pintarEscucha() {
+  if (!libro) return;
+  $("escucha-portada").replaceChildren(crearPortada(libro.portada, libro.titulo, "portada-ficha"));
+  $("escucha-titulo").textContent = libro.titulo;
+  $("escucha-autor").textContent = libro.autor || "";
+  $("ir-generar").href = `#/generar/${libro.id}`;
+  const sonando = Reproductor.actual();
+  const filas = [];
+  for (const c of libro.capitulos) {
+    for (const e of c.episodios.filter((x) => libro.audios.includes(x))) {
+      const parte = e.match(/_parte_(\d)/);
+      const segundos = libro.duraciones?.[e];
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.append(
+        elemento("span", c.titulo + (parte ? ` · Parte ${parte[1]}` : ""), "nombre"),
+        elemento("span", segundos == null ? "" : reloj(segundos), "dura"),
+      );
+      boton.addEventListener("click", () => {
+        Reproductor.abrir(libro, e, true);
+        location.hash = `#/oir/${libro.id}/${e}`;
+      });
+      const item = document.createElement("li");
+      if (sonando?.libro === libro.id && sonando.episodio === e) {
+        item.className = "sonando";
+        boton.setAttribute("aria-current", "true");
+      }
+      item.append(boton);
+      filas.push(item);
+    }
+  }
+  const total = Object.values(libro.duraciones || {}).reduce((a, b) => a + (b || 0), 0);
+  const cuantos = filas.length === 1 ? "1 episodio" : `${filas.length} episodios`;
+  $("escucha-resumen").textContent = filas.length ? [cuantos, total ? largo(total) : ""]
+    .filter(Boolean).join(" · ") : "";
+  $("escucha-vacio").hidden = filas.length > 0;
+  $("escucha-lista").replaceChildren(...filas);
+}
+
+// ---------- Libro: importar y generar ----------
 
 function filaEpisodio(e, ocupado) {
   const fila = document.createElement("div");
   fila.className = "episodio";
   const parte = e.match(/_parte_(\d)/);
   const conAudio = libro.audios.includes(e);
-  const escuchar = boton("", () => {
-    Reproductor.abrir(libro, e, true);
-    location.hash = `#/oir/${libro.id}/${e}`;
-  }, "oir");
-  escuchar.disabled = !conAudio;
-  escuchar.setAttribute("aria-label", `Escuchar ${parte ? `parte ${parte[1]}` : "episodio"}`);
-  escuchar.innerHTML = '<svg><use href="#i-play"/></svg>';
-  escuchar.append(parte ? `Parte ${parte[1]}` : "Escuchar");
+  const segundos = libro.duraciones?.[e];
+  const nombre = elemento("small", [parte ? `Parte ${parte[1]}` : "",
+    conAudio ? `audio ${segundos == null ? "listo" : reloj(segundos)}` : "sin audio"]
+    .filter(Boolean).join(" · "), "gris");
   const guion = boton("Guion", async () => {
     const respuesta = await Sesion.pedir(`libros/${libro.id}/guiones/${e}`);
     if (!respuesta.ok) throw new Error("El guion todavía no existe.");
@@ -93,11 +145,16 @@ function filaEpisodio(e, ocupado) {
     }
   }, "boton-texto");
   regenerar.disabled = ocupado;
-  fila.append(escuchar, guion, regenerar);
+  fila.append(nombre, guion, regenerar);
   return fila;
 }
 
 function pintarLibro() {
+  pintarEscucha();
+  pintarGenerar();
+}
+
+function pintarGenerar() {
   if (!libro) return;
   const ocupado = situacion.activo && situacion.libro === libro.id;
   $("libro-portada").replaceChildren(crearPortada(libro.portada, libro.titulo, "portada-ficha"));
@@ -110,6 +167,8 @@ function pintarLibro() {
   $("generar").disabled = ocupado;
   $("pausar").disabled = !situacion.activo; // la pausa vale para el libro que esté en proceso
   $("abrir").hidden = !enLaPc;
+  $("eliminar").disabled = ocupado;
+  $("volver-libro").href = `#/libro/${libro.id}`;
   $("capitulos").replaceChildren(...libro.capitulos.map((c) => {
     const item = document.createElement("li");
     const etiqueta = document.createElement("label");
@@ -140,6 +199,9 @@ function pintarEstado() {
     texto += ` Próximo intento: ${new Date(situacion.reintento_en * 1000).toLocaleTimeString()}`;
   }
   $("estado").textContent = texto;
+  // En la pantalla de escuchar solo interesa si este libro se está generando.
+  $("escucha-estado").textContent = situacion.activo && situacion.libro === libro?.id
+    ? situacion.mensaje || "" : "";
 }
 
 function recibir(nuevo) {
@@ -186,7 +248,7 @@ async function navegar() {
     }
     ver("reproductor");
     Reproductor.alMostrar();
-  } else if (pantalla === "libro" && id) {
+  } else if ((pantalla === "libro" || pantalla === "generar") && id) {
     if (libro?.id !== id) {
       libro = null;
       ver("");
@@ -196,7 +258,7 @@ async function navegar() {
     situacion = ahora;
     recibir(datos);
     pintarEstado();
-    ver("libro");
+    ver(pantalla);
   } else {
     ver("biblioteca");
     await pintarBiblioteca();
@@ -214,7 +276,7 @@ async function irAPantalla() {
 }
 
 async function actualizar() {
-  if (document.hidden || vista !== "libro" || !libro || !$("acceso").hidden) return;
+  if (document.hidden || !["libro", "generar"].includes(vista) || !libro || !$("acceso").hidden) return;
   situacion = await pedir("situacion");
   await refrescarLibro();
   pintarEstado();
@@ -229,6 +291,7 @@ window.addEventListener("hashchange", () => {
 Reproductor.alCambiarEpisodio((l, e) => {
   // Si se pasa de episodio con el reproductor abierto, la dirección lo acompaña.
   if (vista === "reproductor") history.replaceState(null, "", `#/oir/${l.id}/${e}`);
+  if (libro?.id === l.id) pintarEscucha(); // marca el que suena
 });
 
 $("cerrar-reproductor").addEventListener("click", () => {
@@ -248,7 +311,7 @@ $("archivo").addEventListener("change", () => intentar(async () => {
   $("archivo").disabled = true;
   try {
     const nuevo = await pedir("libros", { method: "POST", body: datos });
-    location.hash = `#/libro/${nuevo.id}`;
+    location.hash = `#/generar/${nuevo.id}`;
   } finally {
     $("importar-texto").textContent = "+ Importar PDF o EPUB";
     $("archivo").disabled = false;
@@ -276,6 +339,18 @@ $("generar").addEventListener("click", () => intentar(async () => {
 $("pausar").addEventListener("click", () => intentar(async () => {
   situacion = await pedir("pausar", { method: "POST" });
   pintarEstado();
+}));
+$("eliminar").addEventListener("click", () => intentar(async () => {
+  const { id, titulo } = libro;
+  if (!confirm(`¿Eliminar «${titulo}»?
+
+Se borran sus capítulos, guiones y audios. No se puede deshacer.`)) return;
+  await pedir(`libros/${id}`, { method: "DELETE" });
+  Reproductor.cerrarLibro(id);
+  Memoria.borrarDesde(`pos:${id}:`); // dónde había quedado cada episodio
+  libro = null;
+  avisar(`Se eliminó «${titulo}».`);
+  location.hash = "#/";
 }));
 $("abrir").addEventListener("click",
   () => intentar(() => pedir(`libros/${libro.id}/abrir`, { method: "POST" })));

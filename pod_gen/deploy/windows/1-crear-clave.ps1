@@ -3,7 +3,7 @@
   Crea o cambia la clave para entrar a pod_gen desde el celular.
 
   La clave se pide dos veces y no se muestra al escribir. No se guarda en claro:
-  en disco queda solo un derivado (scrypt) en pod_gen\_seguridad.
+  en disco queda solo un derivado (scrypt) en C:\pod_gen-data\_seguridad.
   Cambiar la clave cierra todas las sesiones abiertas (celular incluido).
 
 .NOTAS
