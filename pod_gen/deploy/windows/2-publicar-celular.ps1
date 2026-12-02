@@ -27,7 +27,9 @@ $ErrorActionPreference = "Stop"
 function Fallar { param([string]$m) Write-Host "  [ERROR] $m" -ForegroundColor Red; exit 1 }
 
 $PodGenDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-if (-not (Test-Path "$PodGenDir\_seguridad\clave.json")) {
+$DataDir = if ($env:POD_GEN_DATA_DIR) { $env:POD_GEN_DATA_DIR } else { "C:\pod_gen-data" }
+# La clave puede seguir junto al codigo hasta que la app arranque y la mueva.
+if (-not (Test-Path "$DataDir\_seguridad\clave.json") -and -not (Test-Path "$PodGenDir\_seguridad\clave.json")) {
     Fallar "Primero crea la clave con .\1-crear-clave.ps1"
 }
 

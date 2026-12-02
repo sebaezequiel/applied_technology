@@ -6,8 +6,11 @@ from pathlib import Path
 
 import uvicorn
 
+from podgen import config
+
 PUERTO = 8010
-REGISTRO = Path(__file__).resolve().parent.parent / "_registro" / "pod_gen.log"
+RAIZ = Path(__file__).resolve().parent.parent
+REGISTRO = config.carpeta_de_datos(RAIZ) / "_registro" / "pod_gen.log"
 REGISTRO_MAXIMO = 1024 * 1024
 
 
@@ -33,4 +36,5 @@ def main(puerto: int = PUERTO, registro: Path = REGISTRO, servir=uvicorn.run) ->
 
 
 if __name__ == "__main__":
+    config.migrar(RAIZ, config.carpeta_de_datos(RAIZ))
     main()

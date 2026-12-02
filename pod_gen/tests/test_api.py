@@ -155,3 +155,39 @@ def test_audio_permite_saltar(entorno):
     proyecto.escribir_atomico(tmp / libro / "audio/cap_01.mp3", b"0123456789")
     r = cliente.get(f"/api/libros/{libro}/audio/cap_01", headers={"range": "bytes=2-4"})
     assert r.status_code == 206 and r.content == b"234"
+
+
+def test_duracion_de_cada_audio(entorno):
+    tmp, cliente = entorno
+    libro = _subir(tmp, cliente).json()["id"]
+    proyecto.escribir_atomico(tmp / libro / "audio/cap_01.mp3", b"mp3")
+    proyecto.escribir_atomico(tmp / libro / "audio/cap_01.subtitulos.json",
+                              '[{"texto": "a", "inicio": 0, "fin": 2.5},'
+                              ' {"texto": "b", "inicio": 2.5, "fin": 754.26}]')
+    proyecto.escribir_atomico(tmp / libro / "audio/cap_02.mp3", b"mp3")  # sin subtítulos
+    datos = cliente.get(f"/api/libros/{libro}").json()
+    assert datos["duraciones"] == {}  # ningún capítulo tiene episodios todavía
+    estado = proyecto.leer(tmp / libro)
+    estado["capitulos"][0]["episodios"] = ["cap_01"]
+    estado["capitulos"][1]["episodios"] = ["cap_02"]
+    proyecto.guardar(tmp / libro, estado)
+    datos = cliente.get(f"/api/libros/{libro}").json()
+    assert datos["duraciones"] == {"cap_01": 754.3, "cap_02": None}
+
+
+def test_eliminar_libro(entorno):
+    tmp, cliente = entorno
+    libro = _subir(tmp, cliente).json()["id"]
+    assert cliente.delete(f"/api/libros/{libro}").status_code == 204
+    assert not (tmp / libro).exists()
+    assert cliente.get("/api/libros").json() == []
+    assert cliente.delete(f"/api/libros/{libro}").status_code == 404
+    assert cliente.delete("/api/libros/..").status_code in (404, 405)
+
+
+def test_no_se_elimina_un_libro_en_proceso(entorno, monkeypatch):
+    tmp, cliente = entorno
+    libro = _subir(tmp, cliente).json()["id"]
+    monkeypatch.setattr(cola.Cola, "ocupado_con", lambda self, carpeta: True)
+    assert cliente.delete(f"/api/libros/{libro}").status_code == 409
+    assert (tmp / libro / "estado.json").exists()

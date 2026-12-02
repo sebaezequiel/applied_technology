@@ -4,7 +4,7 @@ Copiado de audix para que las dos apps no dependan una de la otra.
 
 La clave no se guarda: se guarda su derivado con scrypt y una sal aleatoria.
 Las sesiones son tokens al azar; en disco solo queda su SHA-256.
-Todo vive en `_seguridad/`, que no se versiona.
+Todo vive en `_seguridad/`, dentro de la carpeta de datos (por defecto C:/pod_gen-data).
 
 Para crear o cambiar la clave, en la PC:
 
@@ -178,7 +178,11 @@ class Freno:
 def _principal() -> int:
     import getpass
 
-    datos = Path(__file__).resolve().parent.parent
+    from podgen import config
+
+    raiz = Path(__file__).resolve().parent.parent
+    datos = config.carpeta_de_datos(raiz)
+    config.migrar(raiz, datos)  # si la clave estaba junto al código, se conserva
     print()
     print("pod_gen - crear o cambiar la clave para entrar desde el celular")
     if hay_clave(datos):

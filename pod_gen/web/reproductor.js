@@ -4,6 +4,7 @@ const Reproductor = (() => {
   const VELOCIDADES = [0.8, 1, 1.25, 1.5, 2];
   const AJUSTES = { tamano: 26, interlineado: 1.4, fuente: "sistema", grosor: "600", alineacion: "left" };
   const ESPERA_PARA_SEGUIR = 5000; // tras desplazar la letra a mano
+  const SALTO = 10; // segundos de los botones de adelantar y retroceder
 
   const audio = new Audio();
   audio.preload = "metadata";
@@ -20,6 +21,7 @@ const Reproductor = (() => {
 
   const es = (libro, episodio) => actual?.libro.id === libro && actual.episodio === episodio;
   const clavePosicion = () => `pos:${actual.libro.id}:${actual.episodio}`;
+  const posicion = () => (audio.readyState ? audio.currentTime : posicionPendiente || 0);
   const total = () => (Number.isFinite(audio.duration) && audio.duration > 0
     ? audio.duration : frases.at(-1)?.fin || 0);
 
@@ -81,6 +83,11 @@ const Reproductor = (() => {
     $("mini").hidden = true;
   }
 
+  // El libro se eliminó: si estaba sonando, se corta.
+  function cerrarLibro(libro) {
+    if (actual?.libro.id === libro) olvidar(libro, actual.episodio);
+  }
+
   function actualizarLibro(libro) {
     if (actual?.libro.id !== libro.id) return;
     actual.libro = libro;
@@ -106,6 +113,8 @@ const Reproductor = (() => {
     marcar(destino);
     pintarAvance(destino);
   }
+
+  const saltar = (segundos) => irA(posicion() + segundos);
 
   function vecino(paso) {
     const lista = actual?.libro.audios || [];
@@ -154,7 +163,7 @@ const Reproductor = (() => {
     }
   }
 
-  function pintarAvance(segundos = audio.readyState ? audio.currentTime : posicionPendiente || 0) {
+  function pintarAvance(segundos = posicion()) {
     const fin = total();
     const porcentaje = fin ? Math.min(100, (segundos / fin) * 100) : 0;
     $("avance").max = fin || 1;
@@ -188,7 +197,7 @@ const Reproductor = (() => {
   }
 
   // Resalta la última frase que ya empezó.
-  function marcar(segundos = audio.readyState ? audio.currentTime : posicionPendiente || 0) {
+  function marcar(segundos = posicion()) {
     if (!frases.length) return;
     let desde = 0;
     let hasta = frases.length - 1;
@@ -323,6 +332,16 @@ const Reproductor = (() => {
   $("mini-reproducir").addEventListener("click", alternar);
   $("anterior").addEventListener("click", () => saltarEpisodio(-1));
   $("siguiente").addEventListener("click", () => saltarEpisodio(1));
+  $("atras-10").addEventListener("click", () => saltar(-SALTO));
+  $("adelante-10").addEventListener("click", () => saltar(SALTO));
+  // En la compu: flechas para saltar 10 s.
+  document.addEventListener("keydown", (e) => {
+    if ($("vista-reproductor").hidden || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;
+    e.preventDefault();
+    saltar((e.key === "ArrowLeft" ? -1 : 1) * SALTO);
+  });
   $("avance").addEventListener("input", () => {
     arrastrando = true;
     $("transcurrido").textContent = reloj(Number($("avance").value));
@@ -371,8 +390,8 @@ const Reproductor = (() => {
       play, pause: pausar,
       previoustrack: () => saltarEpisodio(-1),
       nexttrack: () => saltarEpisodio(1),
-      seekbackward: () => irA(audio.currentTime - 15),
-      seekforward: () => irA(audio.currentTime + 15),
+      seekbackward: (d) => saltar(-(d.seekOffset || SALTO)),
+      seekforward: (d) => saltar(d.seekOffset || SALTO),
       seekto: (d) => irA(d.seekTime),
     };
     for (const [accion, hacer] of Object.entries(acciones)) {
@@ -388,7 +407,7 @@ const Reproductor = (() => {
   aplicarAjustes();
 
   return {
-    abrir, es, olvidar, actualizarLibro, pausar,
+    abrir, es, olvidar, cerrarLibro, actualizarLibro, pausar,
     alMostrar() { cerrarHojas(); volverASeguir(); centrar("auto"); },
     alCambiarEpisodio(funcion) { alCambiar = funcion; },
     actual: () => actual && { libro: actual.libro.id, episodio: actual.episodio },

@@ -8,7 +8,7 @@
 .NOTAS
   - No hace falta ser administrador.
   - Arranca cuando inicias sesion, no con la PC en la pantalla de bloqueo inicial.
-  - Los mensajes de la app quedan en pod_gen\_registro\pod_gen.log
+  - Los mensajes de la app quedan en C:\pod_gen-data\_registro\pod_gen.log
 
 .EJEMPLO
   .\3-arrancar-con-windows.ps1
@@ -75,7 +75,7 @@ for ($i = 0; $i -lt 60 -and -not $Abierta; $i++) {
     Start-Sleep -Milliseconds 500
     $Abierta = [bool](Get-NetTCPConnection -LocalPort $Puerto -State Listen -ErrorAction SilentlyContinue)
 }
-if (-not $Abierta) { Fallar "pod_gen no arranco. Revisa $PodGenDir\_registro\pod_gen.log" }
+if (-not $Abierta) { Fallar "pod_gen no arranco. Revisa C:\pod_gen-data\_registro\pod_gen.log" }
 
 Write-Host ""
 Write-Host "  [OK] pod_gen esta abierta y arrancara sola al iniciar sesion." -ForegroundColor Green

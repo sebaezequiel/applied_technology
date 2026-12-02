@@ -58,6 +58,8 @@ button:disabled { opacity: .35; cursor: default; }
   background: var(--superficie);
   font-weight: 600;
 }
+a.boton { color: inherit; text-decoration: none; }
+.boton-peligro { border-color: var(--rojo); background: none; color: var(--rojo); }
 .boton-fuerte { background: var(--tinta); border-color: var(--tinta); color: var(--fondo); }
 .boton-texto {
   min-height: 40px;
@@ -146,6 +148,31 @@ button:disabled { opacity: .35; cursor: default; }
   resize: none;
 }
 #titulo:hover, #titulo:focus { border-bottom-color: var(--borde); }
+
+.titulo-libro { margin: 0; font-size: 1.4rem; line-height: 1.25; overflow-wrap: anywhere; }
+.barra > .gris { margin-right: auto; }
+
+/* Lista para escuchar: solo capítulo y duración. */
+.escucha { margin: 1rem 0 0; padding: 0; list-style: none; }
+.escucha li { border-bottom: 1px solid var(--borde); }
+.escucha button {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-height: 56px;
+  padding: .5rem .25rem;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.escucha .nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.escucha .dura { flex: none; color: var(--gris); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.escucha .sonando { font-weight: 700; }
+@media (hover: hover) { .escucha button:hover { background: var(--superficie); } }
+
+.zona-peligro { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--borde); }
+.zona-peligro p { margin: .5rem 0 0; font-size: .85rem; }
 
 .opciones { margin-top: .5rem; }
 .opciones summary { padding: .5rem 0; font-weight: 600; }
@@ -295,6 +322,10 @@ input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex: none; accen
 .control { display: grid; place-items: center; width: 56px; height: 52px; border: 0; background: none; }
 .control svg { width: 30px; height: 30px; }
 .control-texto { font-weight: 700; }
+.controles:not(.controles-extra) { justify-content: center; gap: 1.5rem; }
+.controles-extra { justify-content: space-around; margin-top: 0; }
+.controles-extra .control { height: 44px; }
+.controles-extra .control svg { width: 24px; height: 24px; }
 .control-principal {
   display: grid;
   place-items: center;
@@ -312,6 +343,8 @@ input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex: none; accen
   .cabecera { padding: .25rem 0; }
   .letra { padding: 8vh 0 25vh; }
   .control-principal { width: 48px; height: 48px; }
+  .control { height: 44px; }
+  .controles-extra .control { height: 36px; }
   .cuerpo { flex-direction: row; gap: .75rem; }
   .hoja { width: min(20rem, 50%); max-height: 100%; }
 }

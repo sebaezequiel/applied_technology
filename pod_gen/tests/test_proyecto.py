@@ -57,3 +57,27 @@ def test_config(tmp_path, monkeypatch):
     assert (c.gemini_model, c.ollama_model, c.ollama_num_ctx) == ("gemini-3.8-flash", "qwen2.5:7b", 8192)
     assert c.raiz_voces == tmp_path / "voces"
     assert "abc" not in repr(c)
+
+
+def test_carpeta_de_datos(tmp_path, monkeypatch):
+    monkeypatch.delenv("POD_GEN_DATA_DIR")
+    assert config.cargar(tmp_path).raiz_libros == config.DATOS_PREDETERMINADOS
+    (tmp_path / ".env").write_text(f"POD_GEN_DATA_DIR={tmp_path / 'otra'}\n", encoding="utf-8")
+    c = config.cargar(tmp_path)
+    assert (c.raiz_libros, c.raiz_voces) == (tmp_path / "otra", tmp_path / "otra" / "voces")
+
+
+def test_migrar_mueve_sin_pisar(tmp_path):
+    raiz, datos = tmp_path / "pod_gen", tmp_path / "datos"
+    for nombre in ("podcast_a", "podcast_b", "voces", "_seguridad", "podgen", "web"):
+        (raiz / nombre).mkdir(parents=True)
+        (raiz / nombre / "x.txt").write_text(nombre, encoding="utf-8")
+    (datos / "podcast_b").mkdir(parents=True)
+    (datos / "podcast_b" / "x.txt").write_text("el nuevo", encoding="utf-8")
+    movidos = config.migrar(raiz, datos)
+    assert sorted(movidos) == ["_seguridad", "podcast_a", "voces"]
+    assert (datos / "podcast_a" / "x.txt").read_text(encoding="utf-8") == "podcast_a"
+    assert (datos / "podcast_b" / "x.txt").read_text(encoding="utf-8") == "el nuevo"
+    assert (raiz / "podcast_b").exists() and (raiz / "podgen").exists() and (raiz / "web").exists()
+    assert config.migrar(raiz, datos) == []
+    assert config.migrar(datos, datos) == []

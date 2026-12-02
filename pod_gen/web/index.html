@@ -18,6 +18,8 @@
     <symbol id="i-anterior" viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></symbol>
     <symbol id="i-siguiente" viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM5 5l9.5 7L5 19z"/></symbol>
     <symbol id="i-volver" viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4 1.6-1.6L11.2 12 17 6.2z"/></symbol>
+    <symbol id="i-atras-10" viewBox="0 0 24 24"><path d="M12 5V1.5L7 6l5 4.5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12.2" y="16.2" font-size="6.6" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">10</text></symbol>
+    <symbol id="i-adelante-10" viewBox="0 0 24 24"><path d="M12 5V1.5L17 6l-5 4.5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="11.8" y="16.2" font-size="6.6" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">10</text></symbol>
     <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M4.6 8.6 12 16l7.4-7.4L17.8 7 12 12.8 6.2 7z"/></symbol>
   </svg>
 
@@ -37,6 +39,27 @@
   <main id="vista-libro" class="vista" hidden>
     <header class="barra">
       <a href="#/" class="boton-icono" aria-label="Volver a la biblioteca"><svg><use href="#i-volver"/></svg></a>
+    </header>
+    <div class="ficha">
+      <div id="escucha-portada"></div>
+      <div class="ficha-datos">
+        <h1 id="escucha-titulo" class="titulo-libro"></h1>
+        <p id="escucha-autor" class="gris"></p>
+        <p id="escucha-resumen" class="gris"></p>
+      </div>
+    </div>
+    <div class="fila">
+      <a id="ir-generar" class="boton">Importar texto y generar audios</a>
+    </div>
+    <p id="escucha-estado" class="gris" role="status"></p>
+    <p id="escucha-vacio" class="gris" hidden>Todavía no hay audios. Generalos desde «Importar texto y generar audios».</p>
+    <ol id="escucha-lista" class="escucha"></ol>
+  </main>
+
+  <main id="vista-generar" class="vista" hidden>
+    <header class="barra">
+      <a id="volver-libro" class="boton-icono" aria-label="Volver al libro"><svg><use href="#i-volver"/></svg></a>
+      <span class="gris">Importar y generar</span>
     </header>
     <div class="ficha">
       <div id="libro-portada"></div>
@@ -64,6 +87,10 @@
     </details>
     <h2>Capítulos</h2>
     <ol id="capitulos" class="capitulos"></ol>
+    <div class="zona-peligro">
+      <button type="button" id="eliminar" class="boton boton-peligro">Eliminar libro</button>
+      <p class="gris">Borra el libro con sus capítulos, guiones y audios. No se puede deshacer.</p>
+    </div>
   </main>
 
   <main id="vista-reproductor" class="reproductor" hidden>
@@ -121,10 +148,14 @@
       <input type="range" id="avance" class="avance" min="0" max="1" step="any" value="0" aria-label="Avance del episodio">
       <div class="tiempos gris"><span id="transcurrido">0:00</span><span id="total">0:00</span></div>
       <div class="controles">
-        <button type="button" id="boton-velocidad" class="control control-texto" aria-label="Velocidad">1×</button>
-        <button type="button" id="anterior" class="control" aria-label="Episodio anterior"><svg><use href="#i-anterior"/></svg></button>
+        <button type="button" id="atras-10" class="control" aria-label="Retroceder 10 segundos" title="Retroceder 10 s (←)"><svg><use href="#i-atras-10"/></svg></button>
         <button type="button" id="reproducir" class="control-principal" aria-label="Reproducir"><svg><use id="icono-reproducir" href="#i-play"/></svg></button>
-        <button type="button" id="siguiente" class="control" aria-label="Episodio siguiente"><svg><use href="#i-siguiente"/></svg></button>
+        <button type="button" id="adelante-10" class="control" aria-label="Adelantar 10 segundos" title="Adelantar 10 s (→)"><svg><use href="#i-adelante-10"/></svg></button>
+      </div>
+      <div class="controles controles-extra">
+        <button type="button" id="boton-velocidad" class="control control-texto" aria-label="Velocidad">1×</button>
+        <button type="button" id="anterior" class="control" aria-label="Episodio anterior" title="Episodio anterior"><svg><use href="#i-anterior"/></svg></button>
+        <button type="button" id="siguiente" class="control" aria-label="Episodio siguiente" title="Episodio siguiente"><svg><use href="#i-siguiente"/></svg></button>
         <button type="button" id="boton-letra" class="control control-texto" aria-label="Ajustes de subtítulos">Aa</button>
       </div>
     </footer>
