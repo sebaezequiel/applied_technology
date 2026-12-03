@@ -195,8 +195,8 @@ def test_no_se_elimina_un_libro_en_proceso(entorno, monkeypatch):
 
 def test_orden_de_prioridad_de_los_modelos(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_MODEL", "gemini-lite")
-    for v in ("DEEPSEEK_MODEL", "GPT_MODEL", "OLLAMA_MODEL"):
+    for v in ("DEEPSEEK_MODEL", "OLLAMA_MODEL"):
         monkeypatch.delenv(v, raising=False)
     assert [p.nombre for p in api.modelos(config.cargar(tmp_path))] == [
-        "experiential:deepseek-v4.1-flash:free", "experiential:gpt-6-luna:free",
+        "experiential:deepseek-v4.1-flash:free",
         "gemini:gemini-lite", "ollama:qwen2.5:7b"]

@@ -18,7 +18,7 @@ class P:
         return "ok"
 
 
-CADENA = ("deepseek", "gpt", "gemini", "ollama")
+CADENA = ("deepseek", "gemini", "ollama")
 
 
 class Entorno:
@@ -77,9 +77,9 @@ def test_orden(tmp_path):
 
 
 def test_cupo_recorre_la_cadena_en_orden(tmp_path):
-    e = Entorno(tmp_path, 1, [CupoAgotado(), CupoAgotado(), CupoAgotado()])
+    e = Entorno(tmp_path, 1, [CupoAgotado(), CupoAgotado()])
     e.cola.ejecutar(e.carpeta)
-    assert e.guiones == [(1, "deepseek"), (1, "gpt"), (1, "gemini"), (1, "ollama")]
+    assert e.guiones == [(1, "deepseek"), (1, "gemini"), (1, "ollama")]
     assert proyecto.leer(e.carpeta)["capitulos"][0]["modelo"] == "ollama"
     assert e.esperas == [] and e.estados() == ["listo"]
 
@@ -87,7 +87,7 @@ def test_cupo_recorre_la_cadena_en_orden(tmp_path):
 def test_cada_capitulo_vuelve_al_primero(tmp_path):
     e = Entorno(tmp_path, 2, [CupoAgotado()])
     e.cola.ejecutar(e.carpeta)
-    assert e.guiones == [(1, "deepseek"), (1, "gpt"), (2, "deepseek")]
+    assert e.guiones == [(1, "deepseek"), (1, "gemini"), (2, "deepseek")]
 
 
 def test_limite_por_minuto_espera_al_mismo_modelo(tmp_path):
@@ -105,7 +105,7 @@ def test_tropiezo_que_no_se_pasa_cambia_de_modelo(tmp_path):
     e.modelos[0].fallos = [CupoAgotado(reintentar_en=30)] * 10
     e.cola.ejecutar(e.carpeta)
     assert e.modelos[0].llamadas == 1 + cola.REINTENTOS_CORTOS
-    assert e.guiones == [(1, "gpt")] and sum(e.esperas) == 30 * cola.REINTENTOS_CORTOS
+    assert e.guiones == [(1, "gemini")] and sum(e.esperas) == 30 * cola.REINTENTOS_CORTOS
 
 
 def test_cupo_largo_cambia_sin_esperar(tmp_path):
@@ -114,11 +114,11 @@ def test_cupo_largo_cambia_sin_esperar(tmp_path):
     e.modelos[0].fallos = [CupoAgotado(reintentar_en=900)]
     e.cola.ejecutar(e.carpeta)
     assert e.modelos[0].llamadas == 1 and e.esperas == []
-    assert e.guiones == [(1, "gpt")]
+    assert e.guiones == [(1, "gemini")]
 
 
 def test_sin_ninguno_disponible_espera_y_empieza_de_nuevo(tmp_path):
-    e = Entorno(tmp_path, 1, [CupoAgotado(reintentar_en=5)] * 4)
+    e = Entorno(tmp_path, 1, [CupoAgotado(reintentar_en=5)] * 3)
     e.cola.ejecutar(e.carpeta)
     assert [m for _, m in e.guiones] == [*CADENA, "deepseek"]
     assert sum(e.esperas) == 5 and e.estados() == ["listo"]

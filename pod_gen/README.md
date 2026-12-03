@@ -9,7 +9,7 @@ Convierte un PDF o EPUB en un podcast en español, un MP3 por capítulo, con dos
 2. Instalar [Ollama](https://ollama.com) y ejecutar `ollama pull qwen2.5:7b` (el último respaldo).
 3. Doble clic en `iniciar.bat` y abrir <http://127.0.0.1:8010>.
 
-Opcionales en `.env`: `DEEPSEEK_MODEL`, `GPT_MODEL`, `GEMINI_MODEL`, `OLLAMA_MODEL`, `OLLAMA_URL`,
+Opcionales en `.env`: `DEEPSEEK_MODEL`, `GEMINI_MODEL`, `OLLAMA_MODEL`, `OLLAMA_URL`,
 `OLLAMA_NUM_CTX`.
 
 ## Orden de los modelos
@@ -17,16 +17,14 @@ Opcionales en `.env`: `DEEPSEEK_MODEL`, `GPT_MODEL`, `GEMINI_MODEL`, `OLLAMA_MOD
 Cada capítulo usa el primero que tenga cupo:
 
 1. DeepSeek (`deepseek-v4.1-flash:free`, vía Experiential)
-2. GPT Luna (`gpt-6-luna:free`, vía Experiential)
-3. Gemini (`GEMINI_MODEL`)
-4. Ollama, en la PC
+2. Gemini (`GEMINI_MODEL`)
+3. Ollama, en la PC
 
 Si el límite es por minuto o el servicio tropieza, espera unos segundos y sigue con el mismo; si se
 agotó el cupo, pasa al siguiente. El capítulo siguiente vuelve a empezar por DeepSeek. Una clave mala o
 un modelo mal escrito detienen el libro con un aviso. Junto a cada capítulo se ve qué modelo lo terminó.
 
-Según la documentación de Experiential, DeepSeek y GPT Luna comparten un cupo diario gratuito (se
-renueva a las 00:00 UTC), y el texto que se envía puede quedar registrado en su plataforma.
+Según la documentación de Experiential, el cupo diario gratuito se renueva a las 00:00 UTC y el texto que se envía puede quedar registrado en su plataforma.
 
 Voces predeterminadas (edge-tts, gratis, necesitan internet y envían el guion a Microsoft):
 Andrew como locutor 1 y Brian como locutor 2, voces multilingües que pronuncian en inglés los términos

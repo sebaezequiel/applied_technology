@@ -1,4 +1,4 @@
-"""Modelos de Experiential (API compatible con OpenAI): DeepSeek y GPT Luna."""
+"""Modelos de Experiential (API compatible con OpenAI): DeepSeek."""
 
 import httpx
 

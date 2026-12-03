@@ -60,12 +60,12 @@ def test_config(tmp_path, monkeypatch):
 
 
 def test_config_experiential(tmp_path, monkeypatch):
-    for v in ("EXPERIENTIAL_API_KEY", "DEEPSEEK_MODEL", "GPT_MODEL"):
+    for v in ("EXPERIENTIAL_API_KEY", "DEEPSEEK_MODEL"):
         monkeypatch.delenv(v, raising=False)
     (tmp_path / ".env").write_text(
-        "EXPERIENTIAL_API_KEY=xpl\nDEEPSEEK_MODEL=ds\nGPT_MODEL=luna\n", encoding="utf-8")
+        "EXPERIENTIAL_API_KEY=xpl\nDEEPSEEK_MODEL=ds\n", encoding="utf-8")
     c = config.cargar(tmp_path)
-    assert (c.experiential_api_key, c.deepseek_model, c.gpt_model) == ("xpl", "ds", "luna")
+    assert (c.experiential_api_key, c.deepseek_model) == ("xpl", "ds")
     assert "xpl" not in repr(c)
 
 

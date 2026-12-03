@@ -329,8 +329,7 @@ def crear_app(cfg, cola) -> FastAPI:
 
 def modelos(cfg) -> list:
     """En orden de prioridad: cada capítulo usa el primero que tenga cupo."""
-    return [Experiential(cfg, cfg.deepseek_model), Experiential(cfg, cfg.gpt_model),
-            Gemini(cfg), Ollama(cfg)]
+    return [Experiential(cfg, cfg.deepseek_model), Gemini(cfg), Ollama(cfg)]
 
 
 def app_local() -> FastAPI:
