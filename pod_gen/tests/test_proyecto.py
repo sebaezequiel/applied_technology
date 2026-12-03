@@ -14,7 +14,7 @@ def test_crear_no_pisa(tmp_path):
     estado = proyecto.leer(a)
     assert estado["voces"] == {"LOCUTOR_1": "en-US-AndrewMultilingualNeural",
                                "LOCUTOR_2": "en-US-BrianMultilingualNeural"}
-    assert estado["al_agotar"] == "esperar"
+    assert "al_agotar" not in estado
     cap = estado["capitulos"][0]
     assert (cap["numero"], cap["palabras"], cap["estado"], cap["seleccionado"]) == (1, 2, "pendiente", True)
 
@@ -57,6 +57,16 @@ def test_config(tmp_path, monkeypatch):
     assert (c.gemini_model, c.ollama_model, c.ollama_num_ctx) == ("gemini-3.8-flash", "qwen2.5:7b", 8192)
     assert c.raiz_voces == tmp_path / "voces"
     assert "abc" not in repr(c)
+
+
+def test_config_experiential(tmp_path, monkeypatch):
+    for v in ("EXPERIENTIAL_API_KEY", "DEEPSEEK_MODEL", "GPT_MODEL"):
+        monkeypatch.delenv(v, raising=False)
+    (tmp_path / ".env").write_text(
+        "EXPERIENTIAL_API_KEY=xpl\nDEEPSEEK_MODEL=ds\nGPT_MODEL=luna\n", encoding="utf-8")
+    c = config.cargar(tmp_path)
+    assert (c.experiential_api_key, c.deepseek_model, c.gpt_model) == ("xpl", "ds", "luna")
+    assert "xpl" not in repr(c)
 
 
 def test_carpeta_de_datos(tmp_path, monkeypatch):

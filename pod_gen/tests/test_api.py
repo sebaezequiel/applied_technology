@@ -18,7 +18,7 @@ def entorno(tmp_path, monkeypatch):
     def sonar(guion, destino, voces, raiz):
         proyecto.escribir_atomico(destino, b"mp3")
 
-    c = cola.Cola(cfg, Nada(), Nada(), generar=lambda *a: [], sonar=sonar)
+    c = cola.Cola(cfg, [Nada()], generar=lambda *a: [], sonar=sonar)
     return tmp_path, TestClient(api.crear_app(cfg, c), base_url=BASE)
 
 
@@ -49,11 +49,11 @@ def test_patch(entorno):
     tmp, cliente = entorno
     libro = _subir(tmp, cliente).json()["id"]
     r = cliente.patch(f"/api/libros/{libro}", json={
-        "titulo": " Otro ", "al_agotar": "ollama", "seleccion": [2],
+        "titulo": " Otro ", "seleccion": [2],
         "voces": {"LOCUTOR_1": "es_ES-davefx-medium", "LOCUTOR_2": "es_MX-ald-medium"}})
     assert r.status_code == 200 and r.json()["titulo"] == "Otro"
     assert [c["seleccionado"] for c in r.json()["capitulos"]] == [False, True]
-    for malo in ({"voces": {"LOCUTOR_1": "x", "LOCUTOR_2": "y"}}, {"al_agotar": "pagar"}, {"titulo": "  "}):
+    for malo in ({"voces": {"LOCUTOR_1": "x", "LOCUTOR_2": "y"}}, {"titulo": "  "}):
         assert cliente.patch(f"/api/libros/{libro}", json=malo).status_code == 422
 
 
@@ -191,3 +191,12 @@ def test_no_se_elimina_un_libro_en_proceso(entorno, monkeypatch):
     monkeypatch.setattr(cola.Cola, "ocupado_con", lambda self, carpeta: True)
     assert cliente.delete(f"/api/libros/{libro}").status_code == 409
     assert (tmp / libro / "estado.json").exists()
+
+
+def test_orden_de_prioridad_de_los_modelos(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-lite")
+    for v in ("DEEPSEEK_MODEL", "GPT_MODEL", "OLLAMA_MODEL"):
+        monkeypatch.delenv(v, raising=False)
+    assert [p.nombre for p in api.modelos(config.cargar(tmp_path))] == [
+        "experiential:deepseek-v4.1-flash:free", "experiential:gpt-6-luna:free",
+        "gemini:gemini-lite", "ollama:qwen2.5:7b"]
