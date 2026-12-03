@@ -1,4 +1,6 @@
-"""Procesa un libro capítulo a capítulo: pausa, espera de cupo y reanudación."""
+"""Procesa un libro capítulo a capítulo: pausa, cambio de modelo sin cupo y reanudación.
+
+Cada capítulo empieza por el primer modelo de la lista y pasa al siguiente cuando se agota."""
 
 import threading
 import time
@@ -9,28 +11,44 @@ from podgen.guion import generador
 from podgen.proveedores.base import CupoAgotado
 
 
+# Una espera de hasta ESPERA_CORTA es un límite por minuto o un tropiezo: se aguarda al mismo
+# modelo. Una más larga, o que no se pasa en REINTENTOS_CORTOS, es falta de cupo: va el siguiente.
+ESPERA_CORTA = 90
+REINTENTOS_CORTOS = 3
+
+
 class Pausado(Exception):
     pass
 
 
 class _ConPausa:
-    """Envuelve un proveedor para cortar entre llamadas cuando se pide pausa."""
+    """Envuelve un proveedor para cortar entre llamadas cuando se pide pausa y para aguantar
+    las esperas cortas sin cambiar de modelo."""
 
-    def __init__(self, proveedor, pausa: threading.Event):
-        self.proveedor, self.pausa = proveedor, pausa
+    def __init__(self, proveedor, pausa: threading.Event, esperar):
+        self.proveedor, self.pausa, self.esperar = proveedor, pausa, esperar
 
     def __getattr__(self, nombre):
         return getattr(self.proveedor, nombre)
 
     def generar(self, *args):
-        if self.pausa.is_set():
-            raise Pausado()
-        return self.proveedor.generar(*args)
+        reintentos = 0
+        while True:
+            if self.pausa.is_set():
+                raise Pausado()
+            try:
+                return self.proveedor.generar(*args)
+            except CupoAgotado as error:
+                if error.reintentar_en > ESPERA_CORTA or reintentos == REINTENTOS_CORTOS:
+                    raise
+                reintentos += 1
+                self.esperar(error)
 
 
 class Cola:
-    def __init__(self, cfg, gemini, ollama, generar=None, sonar=None, dormir=None):
-        self.cfg, self.gemini, self.ollama = cfg, gemini, ollama
+    def __init__(self, cfg, proveedores, generar=None, sonar=None, dormir=None):
+        """`proveedores` va en orden de prioridad."""
+        self.cfg, self.proveedores = cfg, list(proveedores)
         self.generar = generar or generador.generar_capitulo
         self.sonar = sonar or audio.generar
         self._pausa = threading.Event()
@@ -111,7 +129,7 @@ class Cola:
     def _capitulo(self, carpeta: Path, capitulo: dict) -> bool:
         numero = capitulo["numero"]
         segundos = capitulo["segundos"] or 0
-        proveedor = self.gemini
+        proveedor, *siguientes = self.proveedores
         self._situacion = {"libro": carpeta.name, "capitulo": numero,
                            "mensaje": f"Generando capítulo {numero}", "reintento_en": None}
         while True:
@@ -124,7 +142,8 @@ class Cola:
                 if hechos:  # solo falta audio: se conserva el modelo que escribió el guion
                     episodios, modelo = capitulo["episodios"], capitulo["modelo"]
                 else:
-                    episodios = self.generar(carpeta, numero, _ConPausa(proveedor, self._pausa))
+                    episodios = self.generar(
+                        carpeta, numero, _ConPausa(proveedor, self._pausa, self._esperar))
                     modelo = proveedor.nombre
                     self._actualizar(carpeta, numero, episodios=episodios, modelo=modelo)
                     capitulo |= {"episodios": episodios, "modelo": modelo}
@@ -143,13 +162,15 @@ class Cola:
             except CupoAgotado as error:
                 segundos += time.monotonic() - inicio
                 self._actualizar(carpeta, numero, estado="pendiente", segundos=round(segundos))
-                if proyecto.leer(carpeta)["al_agotar"] == "ollama" and proveedor is self.gemini:
-                    proveedor = self.ollama
-                    self._situacion["mensaje"] = f"Sin cupo: capítulo {numero} con Ollama"
+                if siguientes:
+                    proveedor, *siguientes = siguientes
+                    self._situacion["mensaje"] = (
+                        f"{error}. Capítulo {numero} con {proveedor.nombre}")
                     continue
-                self._esperar(error)
+                self._esperar(error)  # no queda ninguno: se vuelve a empezar la lista
                 if self._pausa.is_set():
                     return False
+                proveedor, *siguientes = self.proveedores
                 continue
             except Exception as error:
                 mensaje = str(error) or type(error).__name__
@@ -163,6 +184,7 @@ class Cola:
             return True
 
     def _esperar(self, error: CupoAgotado) -> None:
+        anterior = self._situacion["mensaje"]
         self._situacion["mensaje"] = f"{error}. Esperando para reintentar."
         self._situacion["reintento_en"] = int(time.time()) + error.reintentar_en
         restante = error.reintentar_en
@@ -171,3 +193,5 @@ class Cola:
             self.dormir(paso)
             restante -= paso
         self._situacion["reintento_en"] = None
+        if not self._pausa.is_set():
+            self._situacion["mensaje"] = anterior

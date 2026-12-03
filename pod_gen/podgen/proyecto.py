@@ -53,7 +53,7 @@ def crear(raiz: Path, titulo: str, autor: str, capitulos: list[tuple[str, str]],
     # estado.json se escribe al final: sin él, la carpeta no cuenta como libro.
     guardar(carpeta, {
         "titulo": titulo, "autor": autor, "voces": dict(VOCES_PREDETERMINADAS),
-        "al_agotar": "esperar", "capitulos": lista, "portada": nombre_portada,
+        "capitulos": lista, "portada": nombre_portada,
     })
     return carpeta
 

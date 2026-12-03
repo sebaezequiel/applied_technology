@@ -18,6 +18,8 @@ A_MIGRAR = ("podcast_*", "voces", "_seguridad", "_registro")
 
 @dataclass(frozen=True)
 class Config:
+    experiential_api_key: str = field(repr=False)
+    deepseek_model: str
     gemini_api_key: str = field(repr=False)
     gemini_model: str
     ollama_model: str
@@ -44,6 +46,8 @@ def cargar(raiz: Path) -> Config:
     valor = _lector(raiz)
     datos = carpeta_de_datos(raiz)
     return Config(
+        experiential_api_key=valor("EXPERIENTIAL_API_KEY"),
+        deepseek_model=valor("DEEPSEEK_MODEL", "deepseek-v4.1-flash:free"),
         gemini_api_key=valor("GEMINI_API_KEY"),
         gemini_model=valor("GEMINI_MODEL", "gemini-3.8-flash"),
         ollama_model=valor("OLLAMA_MODEL", "qwen2.5:7b"),

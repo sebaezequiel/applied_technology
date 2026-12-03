@@ -162,8 +162,7 @@ function pintarGenerar() {
   $("autor").textContent = libro.autor || "";
   $("voz1").value = libro.voces.LOCUTOR_1;
   $("voz2").value = libro.voces.LOCUTOR_2;
-  $("al_agotar").value = libro.al_agotar;
-  for (const id of ["titulo", "voz1", "voz2", "al_agotar"]) $(id).disabled = ocupado;
+  for (const id of ["titulo", "voz1", "voz2"]) $(id).disabled = ocupado;
   $("generar").disabled = ocupado;
   $("pausar").disabled = !situacion.activo; // la pausa vale para el libro que esté en proceso
   $("abrir").hidden = !enLaPc;
@@ -329,8 +328,6 @@ for (const id of ["voz1", "voz2"]) {
     voces: { LOCUTOR_1: $("voz1").value, LOCUTOR_2: $("voz2").value },
   })));
 }
-$("al_agotar").addEventListener("change",
-  () => intentar(() => cambiar({ al_agotar: $("al_agotar").value })));
 $("generar").addEventListener("click", () => intentar(async () => {
   situacion = await pedir(`libros/${libro.id}/generar`, { method: "POST" });
   pintarLibro();

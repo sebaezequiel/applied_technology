@@ -10,7 +10,6 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
@@ -23,6 +22,7 @@ from podgen import audio, config, proyecto, seguridad
 from podgen.capitulos import importar
 from podgen.cola import Cola
 from podgen.guion.formato import ErrorGuion
+from podgen.proveedores.experiential import Experiential
 from podgen.proveedores.gemini import Gemini
 from podgen.proveedores.ollama import Ollama
 
@@ -82,7 +82,6 @@ class Acceso(BaseModel):
 class Cambios(BaseModel):
     titulo: str | None = None
     voces: dict[str, str] | None = None
-    al_agotar: Literal["esperar", "ollama"] | None = None
     seleccion: list[int] | None = None
 
 
@@ -241,8 +240,6 @@ def crear_app(cfg, cola) -> FastAPI:
                     cambios.voces.values()) <= set(audio.VOCES):
                 raise HTTPException(422, "Voces no válidas.")
             estado["voces"] = cambios.voces
-        if cambios.al_agotar is not None:
-            estado["al_agotar"] = cambios.al_agotar
         if cambios.seleccion is not None:
             for capitulo in estado["capitulos"]:
                 capitulo["seleccionado"] = capitulo["numero"] in cambios.seleccion
@@ -330,7 +327,12 @@ def crear_app(cfg, cola) -> FastAPI:
     return app
 
 
+def modelos(cfg) -> list:
+    """En orden de prioridad: cada capítulo usa el primero que tenga cupo."""
+    return [Experiential(cfg, cfg.deepseek_model), Gemini(cfg), Ollama(cfg)]
+
+
 def app_local() -> FastAPI:
     cfg = config.cargar(RAIZ)
     config.migrar(RAIZ, cfg.raiz_libros)  # libros que hayan quedado junto al código
-    return crear_app(cfg, Cola(cfg, Gemini(cfg), Ollama(cfg)))
+    return crear_app(cfg, Cola(cfg, modelos(cfg)))

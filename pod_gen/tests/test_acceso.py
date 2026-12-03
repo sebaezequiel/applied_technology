@@ -16,7 +16,7 @@ def entorno(tmp_path):
         nombre = "nada"
 
     cfg = config.cargar(tmp_path)
-    app = api.crear_app(cfg, cola.Cola(cfg, Nada(), Nada()))
+    app = api.crear_app(cfg, cola.Cola(cfg, [Nada()]))
     api.freno.reiniciar()
     return tmp_path, lambda base: TestClient(app, base_url=base)
 
