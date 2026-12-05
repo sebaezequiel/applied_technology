@@ -301,17 +301,19 @@ def crear_app(cfg, cola) -> FastAPI:
     def escuchar(libro: str, episodio: str):
         return FileResponse(archivo_de(libro, episodio, "audio", "mp3"), media_type="audio/mpeg")
 
-    @app.post("/api/libros/{libro}/audio/{episodio}")
-    def regenerar(libro: str, episodio: str):
-        archivo_de(libro, episodio, "guiones", "txt")
+    @app.delete("/api/libros/{libro}/capitulos/{numero}")
+    def borrar_capitulo(libro: str, numero: int):
         carpeta = carpeta_de(libro)
         libre(carpeta)
-        try:
-            cola.regenerar_audio(carpeta, episodio)
-        except ErrorGuion as error:
-            raise HTTPException(422, str(error)) from None
-        except Exception as error:
-            raise HTTPException(500, f"No se pudo generar el audio: {error}") from None
+        estado = proyecto.leer(carpeta)
+        capitulo = next((c for c in estado["capitulos"] if c["numero"] == numero), None)
+        if capitulo is None:
+            raise HTTPException(404, "Capítulo no encontrado.")
+        for episodio in capitulo.get("episodios", []):
+            (carpeta / "audio" / f"{episodio}.mp3").unlink(missing_ok=True)
+            (carpeta / "audio" / f"{episodio}.subtitulos.json").unlink(missing_ok=True)
+        capitulo["estado"] = "pendiente"
+        proyecto.guardar(carpeta, estado)
         return {"ok": True}
 
     @app.post("/api/libros/{libro}/abrir")
