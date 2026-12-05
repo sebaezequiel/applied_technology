@@ -23,8 +23,6 @@ from podgen.capitulos import importar
 from podgen.cola import Cola
 from podgen.guion.formato import ErrorGuion
 from podgen.proveedores.experiential import Experiential
-from podgen.proveedores.gemini import Gemini
-from podgen.proveedores.ollama import Ollama
 
 RAIZ = Path(__file__).resolve().parent.parent
 LIBRO = re.compile(r"podcast_[a-z0-9_]+")
@@ -328,8 +326,8 @@ def crear_app(cfg, cola) -> FastAPI:
 
 
 def modelos(cfg) -> list:
-    """En orden de prioridad: cada capítulo usa el primero que tenga cupo."""
-    return [Experiential(cfg, cfg.deepseek_model), Gemini(cfg), Ollama(cfg)]
+    """Un solo modelo: espera hasta que se recupere el cupo."""
+    return [Experiential(cfg, cfg.deepseek_model)]
 
 
 def app_local() -> FastAPI:
