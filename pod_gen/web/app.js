@@ -131,21 +131,20 @@ function filaEpisodio(e, ocupado) {
     $("guion").textContent = await respuesta.text();
     $("dialogo-guion").showModal();
   }, "boton-texto");
-  const regenerar = boton("Regenerar audio", async () => {
-    const id = libro.id;
-    regenerar.disabled = true;
-    avisar("Generando audio…", true);
+  const capNum = e.match(/cap_(\d+)/)?.[1];
+  const borrar = boton("Borrar capítulo", async () => {
+    if (!confirm("¿Borrar el audio de este capítulo? El guion se conserva y quedará listo para generar de nuevo.")) return;
+    borrar.disabled = true;
     try {
-      await pedir(`libros/${id}/audio/${e}`, { method: "POST" });
-      Reproductor.olvidar(id, e);
-      avisar("Audio listo.");
+      await pedir(`libros/${libro.id}/capitulos/${capNum}`, { method: "DELETE" });
+      Reproductor.olvidar(libro.id, e);
       await refrescarLibro();
     } finally {
-      regenerar.disabled = false;
+      borrar.disabled = false;
     }
   }, "boton-texto");
-  regenerar.disabled = ocupado;
-  fila.append(nombre, guion, regenerar);
+  borrar.disabled = ocupado;
+  fila.append(nombre, guion, borrar);
   return fila;
 }
 
