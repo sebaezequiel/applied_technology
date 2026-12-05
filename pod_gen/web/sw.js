@@ -1,7 +1,7 @@
 // Service worker: deja la app instalable. "Red primero": con conexión se sirve siempre la versión
 // nueva; la copia solo se usa si la PC no responde. La API (libros y audio) nunca se guarda.
 
-const CACHE = "podgen-v2";
+const CACHE = "podgen-v3";
 const ESTATICOS = [
   "./", "index.html", "styles.css", "comun.js", "sesion.js", "reproductor.js", "app.js",
   "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png",

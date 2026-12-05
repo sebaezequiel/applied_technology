@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -302,7 +302,7 @@ def crear_app(cfg, cola) -> FastAPI:
         return FileResponse(archivo_de(libro, episodio, "audio", "mp3"), media_type="audio/mpeg")
 
     @app.delete("/api/libros/{libro}/capitulos/{numero}")
-    def borrar_capitulo(libro: str, numero: int):
+    def borrar_capitulo(libro: str, numero: int, guion: bool = Query(False)):
         carpeta = carpeta_de(libro)
         libre(carpeta)
         estado = proyecto.leer(carpeta)
@@ -312,7 +312,18 @@ def crear_app(cfg, cola) -> FastAPI:
         for episodio in capitulo.get("episodios", []):
             (carpeta / "audio" / f"{episodio}.mp3").unlink(missing_ok=True)
             (carpeta / "audio" / f"{episodio}.subtitulos.json").unlink(missing_ok=True)
-        capitulo["estado"] = "pendiente"
+            if guion:
+                (carpeta / "guiones" / f"{episodio}.txt").unlink(missing_ok=True)
+                (carpeta / "guiones" / f"{episodio}.citas.json").unlink(missing_ok=True)
+                for paso in (carpeta / "trabajo").glob(f"{episodio}_*.json"):
+                    paso.unlink(missing_ok=True)
+        if guion:
+            base = f"cap_{numero:02d}"
+            for notas in (carpeta / "trabajo").glob(f"{base}_t*.json"):
+                notas.unlink(missing_ok=True)
+            capitulo.update({"estado": "pendiente", "episodios": [], "modelo": None})
+        else:
+            capitulo["estado"] = "pendiente"
         proyecto.guardar(carpeta, estado)
         return {"ok": True}
 

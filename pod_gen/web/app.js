@@ -132,19 +132,31 @@ function filaEpisodio(e, ocupado) {
     $("dialogo-guion").showModal();
   }, "boton-texto");
   const capNum = e.match(/cap_(\d+)/)?.[1];
-  const borrar = boton("Borrar capítulo", async () => {
-    if (!confirm("¿Borrar el audio de este capítulo? El guion se conserva y quedará listo para generar de nuevo.")) return;
-    borrar.disabled = true;
+  const borrarAudio = boton("Borrar audio", async () => {
+    if (!confirm("¿Borrar el audio? El guion se conserva y quedará listo para generar de nuevo.")) return;
+    borrarAudio.disabled = true;
     try {
       await pedir(`libros/${libro.id}/capitulos/${capNum}`, { method: "DELETE" });
       Reproductor.olvidar(libro.id, e);
       await refrescarLibro();
     } finally {
-      borrar.disabled = false;
+      borrarAudio.disabled = false;
     }
   }, "boton-texto");
-  borrar.disabled = ocupado;
-  fila.append(nombre, guion, borrar);
+  const borrarGuion = boton("Borrar guion", async () => {
+    if (!confirm("¿Borrar el guion y el audio? El capítulo se generará desde cero.")) return;
+    borrarGuion.disabled = true;
+    try {
+      await pedir(`libros/${libro.id}/capitulos/${capNum}?guion=true`, { method: "DELETE" });
+      Reproductor.olvidar(libro.id, e);
+      await refrescarLibro();
+    } finally {
+      borrarGuion.disabled = false;
+    }
+  }, "boton-texto");
+  borrarAudio.disabled = ocupado;
+  borrarGuion.disabled = ocupado;
+  fila.append(nombre, guion, borrarAudio, borrarGuion);
   return fila;
 }
 
